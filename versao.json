@@ -1,0 +1,10 @@
+{
+  "versao": "1.0.0",
+  "html": "index.html",
+  "servidor": "servidor_controle.pyw",
+  "arquivos": [
+    "index.html",
+    "servidor_controle.pyw"
+  ],
+  "notas": "Painel de Controle de IPs, Cautelares, Prisoes e Estatisticas (SQLite)."
+}

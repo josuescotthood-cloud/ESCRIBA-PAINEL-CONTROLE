@@ -1,0 +1,222 @@
+import http.server
+import socketserver
+import sqlite3
+import json
+import os
+import sys
+from datetime import datetime
+
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+def _obter_porta(padrao):
+    for i, arg in enumerate(sys.argv[1:], start=1):
+        if arg == "--porta" and i + 1 < len(sys.argv):
+            try:
+                return int(sys.argv[i + 1])
+            except Exception:
+                pass
+        elif arg.isdigit():
+            return int(arg)
+    env_p = os.environ.get("ESCRIBA_PORTA", "").strip()
+    if env_p.isdigit():
+        return int(env_p)
+    return padrao
+
+PORTA = _obter_porta(8085)
+def _pasta_gravavel(pasta):
+    try:
+        teste = os.path.join(pasta, f".escriba_write_test_{os.getpid()}")
+        with open(teste, "w", encoding="utf-8") as f:
+            f.write("ok")
+        os.remove(teste)
+        return True
+    except Exception:
+        return False
+
+
+def _resolver_db_file(nome_db, nome_legado=None):
+    pasta_app = os.getcwd()
+    escolhido = nome_db
+    if nome_legado and not os.path.exists(os.path.join(pasta_app, nome_db)) and os.path.exists(os.path.join(pasta_app, nome_legado)):
+        escolhido = nome_legado
+    if _pasta_gravavel(pasta_app):
+        return escolhido
+    data_dir = os.environ.get("ESCRIBA_DATA_DIR", "").strip()
+    if not data_dir:
+        base_local = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+        data_dir = os.path.join(base_local, "ESCRIBA_HUB", "dados", os.path.basename(pasta_app))
+    os.makedirs(data_dir, exist_ok=True)
+    dest_db = os.path.join(data_dir, escolhido)
+    origem_db = os.path.join(pasta_app, escolhido)
+    if not os.path.exists(dest_db) and os.path.exists(origem_db):
+        try:
+            import shutil
+            shutil.copy2(origem_db, dest_db)
+        except Exception:
+            pass
+    return dest_db
+
+DB_FILE = _resolver_db_file("controle_cautelares_dpsjn.db")
+
+
+def init_db():
+    conn = sqlite3.connect(DB_FILE)
+    c = conn.cursor()
+    c.execute("""CREATE TABLE IF NOT EXISTS inqueritos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        numero_ip TEXT,
+        data_instauracao TEXT,
+        indiciado TEXT,
+        natureza TEXT,
+        enquadramento_prazo TEXT,
+        data_inicio TEXT,
+        data_prazo TEXT,
+        status TEXT
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS cautelares (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        data_registro TEXT,
+        data_peticao TEXT,
+        procedimento TEXT,
+        numero_processo TEXT,
+        tipo TEXT,
+        status TEXT,
+        observacao TEXT
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS prisoes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        data_hora TEXT,
+        nome_preso TEXT,
+        tipo_prisao TEXT,
+        procedimento TEXT,
+        numero_processo TEXT,
+        origem_cautelar TEXT
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS config (
+        chave TEXT PRIMARY KEY,
+        valor TEXT
+    )""")
+    conn.commit()
+    conn.close()
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+    def do_GET(self):
+        if self.path == "/" or self.path == "":
+            self.path = "/index.html"
+            return super().do_GET()
+        elif self.path == "/api/tudo":
+            conn = sqlite3.connect(DB_FILE)
+            conn.row_factory = sqlite3.Row
+            c = conn.cursor()
+            c.execute("SELECT * FROM inqueritos ORDER BY data_prazo ASC, id DESC")
+            ips = [dict(r) for r in c.fetchall()]
+            c.execute("SELECT * FROM cautelares ORDER BY data_registro DESC, id DESC")
+            cauts = [dict(r) for r in c.fetchall()]
+            c.execute("SELECT * FROM prisoes ORDER BY data_hora DESC, id DESC")
+            pris = [dict(r) for r in c.fetchall()]
+            c.execute("SELECT valor FROM config WHERE chave='logo'")
+            row_logo = c.fetchone()
+            logo = row_logo["valor"] if row_logo else ""
+            conn.close()
+            self.responder_json({
+                "inqueritos": ips,
+                "cautelares": cauts,
+                "prisoes": pris,
+                "logo": logo
+            })
+        else:
+            return super().do_GET()
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", 0))
+        body = json.loads(self.rfile.read(length).decode("utf-8"))
+        conn = sqlite3.connect(DB_FILE)
+        c = conn.cursor()
+
+        if self.path == "/api/ip/salvar":
+            if body.get("id"):
+                c.execute("""UPDATE inqueritos SET
+                    numero_ip=?, data_instauracao=?, indiciado=?, natureza=?,
+                    enquadramento_prazo=?, data_inicio=?, data_prazo=?, status=?
+                    WHERE id=?""",
+                    (body.get("numero_ip", ""), body.get("data_instauracao", ""),
+                     body.get("indiciado", ""), body.get("natureza", ""),
+                     body.get("enquadramento_prazo", ""), body.get("data_inicio", ""),
+                     body.get("data_prazo", ""), body.get("status", "Em Andamento"),
+                     body["id"]))
+            else:
+                c.execute("""INSERT INTO inqueritos
+                    (numero_ip, data_instauracao, indiciado, natureza, enquadramento_prazo, data_inicio, data_prazo, status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (body.get("numero_ip", ""), body.get("data_instauracao", ""),
+                     body.get("indiciado", ""), body.get("natureza", ""),
+                     body.get("enquadramento_prazo", ""), body.get("data_inicio", ""),
+                     body.get("data_prazo", ""), body.get("status", "Em Andamento")))
+
+        elif self.path == "/api/cautelar/salvar":
+            if body.get("id"):
+                c.execute("""UPDATE cautelares SET
+                    data_registro=?, data_peticao=?, procedimento=?, numero_processo=?,
+                    tipo=?, status=?, observacao=?
+                    WHERE id=?""",
+                    (body.get("data_registro", ""), body.get("data_peticao", ""),
+                     body.get("procedimento", ""), body.get("numero_processo", ""),
+                     body.get("tipo", ""), body.get("status", ""),
+                     body.get("observacao", ""), body["id"]))
+            else:
+                c.execute("""INSERT INTO cautelares
+                    (data_registro, data_peticao, procedimento, numero_processo, tipo, status, observacao)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (body.get("data_registro", ""), body.get("data_peticao", ""),
+                     body.get("procedimento", ""), body.get("numero_processo", ""),
+                     body.get("tipo", ""), body.get("status", ""),
+                     body.get("observacao", "")))
+
+        elif self.path == "/api/prisao/salvar":
+            if body.get("id"):
+                c.execute("""UPDATE prisoes SET
+                    data_hora=?, nome_preso=?, tipo_prisao=?, procedimento=?,
+                    numero_processo=?, origem_cautelar=?
+                    WHERE id=?""",
+                    (body.get("data_hora", ""), body.get("nome_preso", ""),
+                     body.get("tipo_prisao", ""), body.get("procedimento", ""),
+                     body.get("numero_processo", ""), body.get("origem_cautelar", "Não"),
+                     body["id"]))
+            else:
+                c.execute("""INSERT INTO prisoes
+                    (data_hora, nome_preso, tipo_prisao, procedimento, numero_processo, origem_cautelar)
+                    VALUES (?, ?, ?, ?, ?, ?)""",
+                    (body.get("data_hora", ""), body.get("nome_preso", ""),
+                     body.get("tipo_prisao", ""), body.get("procedimento", ""),
+                     body.get("numero_processo", ""), body.get("origem_cautelar", "Não")))
+
+        elif self.path == "/api/excluir":
+            tabela = body.get("tabela", "")
+            if tabela in ("inqueritos", "cautelares", "prisoes"):
+                c.execute(f"DELETE FROM {tabela} WHERE id=?", (body["id"],))
+
+        elif self.path == "/api/logo":
+            c.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES ('logo', ?)", (body.get("logo", ""),))
+
+        conn.commit()
+        conn.close()
+        self.responder_json({"status": "ok"})
+
+    def responder_json(self, dados):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(dados).encode("utf-8"))
+
+
+init_db()
+socketserver.ThreadingTCPServer.allow_reuse_address = True
+class ReusableThreadingTCPServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+
+with ReusableThreadingTCPServer(("0.0.0.0", PORTA), Handler) as httpd:
+    httpd.serve_forever()
