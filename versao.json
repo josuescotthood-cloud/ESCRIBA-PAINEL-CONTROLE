@@ -1,10 +1,10 @@
 {
-  "versao": "1.0.0",
+  "versao": "1.0.1",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
     "index.html",
     "servidor_controle.pyw"
   ],
-  "notas": "Painel de Controle de IPs, Cautelares, Prisoes e Estatisticas (SQLite)."
+  "notas": "Painel de Controle v1.0.1 - Suporte CORS para contabilizacao automatica de cautelares pelo Formatador de Documentos ESCRIBA."
 }
