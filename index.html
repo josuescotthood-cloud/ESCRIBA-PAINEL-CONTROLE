@@ -1351,12 +1351,23 @@ function processarImportIpOficial(salvarDireto) {
   var dtInst = extrairDataInstauracaoTexto(t) || new Date().toISOString().slice(0, 10);
   var mInd = t.match(/(?:Indiciado|Investigado|Autor\s+do\s+Fato|Suspeito|Envolvido)[:\s\-]+([^\n\r;]{3,80})/i);
   var mNat = t.match(/(?:Fato\s*(?:\(s\))?\s*(?:Investigado|Apurado|Criminal|T[ií]pico)?s?|Natureza\s*(?:do\s+Fato)?|Tipifica[çc][ãa]o\s*(?:Penal)?|Delito|Incid[êe]ncia\s+Penal|Enquadramento)[:\s\-]+([^\n\r;]{3,140})/i);
-  var mResp = t.match(/(?:Escriv[ãa]o?\(?[ãa]?\)?|Policial\s+Respons[áa]vel|Agente\s+Respons[áa]vel|Cart[óo]rio)\s*[:\-]\s*([^\n\r;]{3,80})/i);
+  var responsavel = '';
+  var mTermoResp = t.match(/(?:lavrei\s+este\s+termo\.?\s*|para\s+constar,?\s*)?Eu,\s*([A-ZÀ-Úa-zà-ú][A-ZÀ-Úa-zà-ú\s.\-']{3,80}?)\s*,\s*(?:Escriv[ãa]o?(?:\(ã\))?|Comiss[áa]ri[oa]|Inspetor(?:a)?|Investigador(?:a)?|Agente)\s*(?:de\s+Pol[ií]cia)?/i);
+  if (mTermoResp) {
+    responsavel = mTermoResp[1].replace(/\s+/g, ' ').trim();
+  } else {
+    var mAssinResp = t.match(/\b([A-ZÀ-Ú][A-ZÀ-Ú\s.\-']{4,75}?)\s*,\s*(?:Escriv[ãa]o?(?:\(ã\))?|Comiss[áa]ri[oa]|Inspetor(?:a)?|Investigador(?:a)?|Agente)\s+de\s+Pol[ií]cia\b/i);
+    if (mAssinResp) {
+      responsavel = mAssinResp[1].replace(/\s+/g, ' ').trim();
+    } else {
+      var mResp = t.match(/(?:Escriv[ãa]o?\(?[ãa]?\)?|Policial\s+Respons[áa]vel|Agente\s+Respons[áa]vel|Cart[óo]rio)\s*[:\-]\s*([^\n\r;]{3,80})/i);
+      responsavel = mResp ? mResp[1].split(/(?:\s{2,}|\s+(?:V[ií]tima|Indiciado|Investigado|Autor|Local|Data|Delegacia|Autoridade|Situa[çc][ãa]o|Processo|eProc)\s*[:\-])/i)[0].trim() : '';
+    }
+  }
 
   var numIp = mIp ? mIp[1].trim() : '';
   var indiciado = mInd ? mInd[1].trim() : '';
   var natureza = mNat ? mNat[1].split(/(?:\s{2,}|\s+(?:V[ií]tima|Indiciado|Investigado|Autor|Local|Data|Delegacia|Autoridade|Escriv[ãa]o|Situa[çc][ãa]o|Processo|eProc)\s*[:\-])/i)[0].trim() : '';
-  var responsavel = mResp ? mResp[1].split(/(?:\s{2,}|\s+(?:V[ií]tima|Indiciado|Investigado|Autor|Local|Data|Delegacia|Autoridade|Situa[çc][ãa]o|Processo|eProc)\s*[:\-])/i)[0].trim() : '';
   var ehPreso = /r[eé]u\s*preso|preso\s*em\s*flagrante|pris[ãa]o\s*preventiva|flagrante\s*delito/i.test(t);
   var ehTrafico = /tr[aá]fico|11\.343|drogas|entorpecente/i.test(t);
   var enq = 'Comum: Réu Solto (30 dias)';

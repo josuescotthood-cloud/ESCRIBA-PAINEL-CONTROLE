@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.9",
+  "versao": "1.0.10",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Painel v1.0.9: correcao sincronizacao de unidade e policiais do HUB (filtro por agente), extracao real de PDF comprimido (FlateDecode) e campo de policial responsavel."
+  "notas": "Extração do Policial Responsável no termo de autuação e melhorias de importação de Capa de IP."
 }
