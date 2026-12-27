@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.13",
+  "versao": "1.0.14",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Leitura de Fato Principal de Registro, rotulo atualizado no formulario e anexo de ocorrencia de cumprimento (Prisao/Mandado/Busca) contando como Cumprido."
+  "notas": "Prioriza Inquerito Policial sobre Registro de Ocorrencia (BO) na leitura automatica e suporta Fato Principal de Registro + anexo de cumprimento."
 }
