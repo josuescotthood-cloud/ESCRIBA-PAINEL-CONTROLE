@@ -201,6 +201,50 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                      body.get("tipo_prisao", ""), body.get("procedimento", ""),
                      body.get("numero_processo", ""), body.get("origem_cautelar", "Não")))
 
+        elif self.path == "/api/ip/atualizar-status":
+            num_ip = (body.get("numero_ip") or "").strip()
+            novo_status = (body.get("status") or "").strip()
+            if num_ip and novo_status:
+                c.execute("SELECT id FROM inqueritos WHERE numero_ip = ?", (num_ip,))
+                row = c.fetchone()
+                if not row:
+                    c.execute("SELECT id FROM inqueritos WHERE numero_ip LIKE ?", (f"%{num_ip}%",))
+                    row = c.fetchone()
+                if row:
+                    c.execute("UPDATE inqueritos SET status=? WHERE id=?", (novo_status, row[0]))
+                    conn.commit()
+                    conn.close()
+                    self.responder_json({"status": "ok", "atualizado": True, "id": row[0]})
+                    return
+            conn.commit()
+            conn.close()
+            self.responder_json({"status": "ok", "atualizado": False})
+            return
+
+        elif self.path == "/api/ip/lote":
+            itens = body.get("itens") or []
+            inseridos = 0
+            for it in itens:
+                num = (it.get("numero_ip") or "").strip()
+                if not num:
+                    continue
+                c.execute("SELECT id FROM inqueritos WHERE numero_ip = ?", (num,))
+                if c.fetchone():
+                    continue
+                c.execute("""INSERT INTO inqueritos
+                    (numero_ip, data_instauracao, indiciado, natureza, enquadramento_prazo, data_inicio, data_prazo, status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (num, it.get("data_instauracao", ""),
+                     it.get("indiciado", ""), it.get("natureza", ""),
+                     it.get("enquadramento_prazo", "Comum: Réu Solto (30 dias)"),
+                     it.get("data_inicio", ""), it.get("data_prazo", ""),
+                     it.get("status", "Em Andamento")))
+                inseridos += 1
+            conn.commit()
+            conn.close()
+            self.responder_json({"status": "ok", "inseridos": inseridos})
+            return
+
         elif self.path == "/api/excluir":
             tabela = body.get("tabela", "")
             if tabela in ("inqueritos", "cautelares", "prisoes"):

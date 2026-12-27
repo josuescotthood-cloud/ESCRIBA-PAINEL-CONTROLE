@@ -1,10 +1,10 @@
 {
-  "versao": "1.0.1",
+  "versao": "1.0.2",
   "html": "index.html",
-  "servidor": "servidor_controle.pyw",
   "arquivos": [
     "index.html",
-    "servidor_controle.pyw"
+    "servidor_controle.pyw",
+    "versao.json"
   ],
-  "notas": "Painel de Controle v1.0.1 - Suporte CORS para contabilizacao automatica de cautelares pelo Formatador de Documentos ESCRIBA."
+  "notas": "Importacao de IP do sistema oficial (PDF/Copia e Cola/CSV), renovacao de prazo por Despacho Judicial de dilacao, atualizacao de status via Formatador e botao Capa MBA."
 }

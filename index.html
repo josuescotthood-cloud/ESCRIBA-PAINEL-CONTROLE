@@ -148,7 +148,14 @@ tr:nth-child(even) { background: #f8fafc; }
     </div>
   </div>
   <div id="aba-ips" class="secao">
-    <h2>Controle de Inquéritos Policiais e Prazos Legais</h2>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+      <h2 style="margin:0; border:none; padding:0;">Controle de Inquéritos Policiais e Prazos Legais</h2>
+      <div class="no-print" style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-azul" style="background:#1d4ed8;" onclick="abrirModalImportIp()">📥 Importar IP (PDF / Copia e Cola)</button>
+        <button type="button" class="btn btn-laranja" style="background:#7c3aed;" onclick="abrirModalLoteIp()">📊 Importar Lote (CSV)</button>
+      </div>
+    </div>
+    <hr style="border:none; border-top:2px solid #1a365d; margin:0 0 12px 0;">
     <div class="grid-form no-print">
       <input type="hidden" id="ip-id">
       <div><label>Número do IP:</label><input type="text" id="ip-num" placeholder="Ex: 145/2026"></div>
@@ -493,7 +500,7 @@ function renderizarIPs() {
     criarCelula(tr, formatarDataSimples(ip.data_prazo), false);
     criarCelula(tr, badge, false);
     criarCelula(tr, ip.status, false);
-    criarBotoesAcao(tr, function() { editarIP(ip); }, function() { excluirItem('inqueritos', ip.id); });
+    criarBotoesAcaoIP(tr, ip);
     tb.appendChild(tr);
   });
 }
@@ -598,7 +605,7 @@ function renderizarCautelares() {
     criarCelula(tr, c.status || '-', true);
     criarCelula(tr, tagPeriodo, false);
     criarCelula(tr, c.observacao || '', false);
-    criarBotoesAcao(tr, function() { editarCaut(c); }, function() { excluirItem('cautelares', c.id); });
+    criarBotoesAcaoCaut(tr, c);
     tb.appendChild(tr);
   });
 }
@@ -843,6 +850,358 @@ function exportarDados(escopo, formato) {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+}
+</script>
+
+  <!-- MODAL IMPORTAR IP DO SISTEMA OFICIAL -->
+  <div id="modal-import-ip" class="no-print" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.72); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; color:#0f172a; border-radius:10px; max-width:650px; width:100%; padding:18px; max-height:90vh; overflow-y:auto; box-shadow:0 12px 30px rgba(0,0,0,0.35);">
+      <h3 style="margin:0 0 8px 0; color:#1a365d;">📥 Importar IP do Sistema Oficial (PDF ou Copia e Cola)</h3>
+      <p style="font-size:12px; color:#475569; margin:0 0 10px 0;">
+        Anexe a Portaria/Capa do IP em PDF/TXT ou cole o texto copiado do sistema oficial para extrair automaticamente <strong>Nº IP</strong>, <strong>Data</strong>, <strong>Indiciado</strong> e <strong>Natureza</strong>.
+      </p>
+      <div style="margin-bottom:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <label class="btn btn-azul" style="background:#1d4ed8; cursor:pointer; margin:0;">
+          📄 Selecionar PDF / TXT
+          <input type="file" accept=".pdf,.txt" style="display:none;" onchange="lerArquivoIpOficial(this)">
+        </label>
+        <span id="lbl-arq-ip-oficial" style="font-size:11.5px; color:#475569;"></span>
+      </div>
+      <textarea id="txt-import-ip-oficial" rows="7" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;" placeholder="Cole aqui o texto da Portaria, Capa do IP ou Despacho do sistema oficial..."></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button type="button" class="btn btn-cinza" onclick="fecharModalPainel('modal-import-ip')">Cancelar</button>
+        <button type="button" class="btn btn-azul" style="background:#0284c7;" onclick="processarImportIpOficial(false)">⚡ Preencher Formulário</button>
+        <button type="button" class="btn btn-verde" onclick="processarImportIpOficial(true)">💾 Extrair e Salvar Direto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL IMPORTAR LOTE CSV -->
+  <div id="modal-lote-ip" class="no-print" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.72); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; color:#0f172a; border-radius:10px; max-width:680px; width:100%; padding:18px; max-height:90vh; overflow-y:auto; box-shadow:0 12px 30px rgba(0,0,0,0.35);">
+      <h3 style="margin:0 0 8px 0; color:#1a365d;">📊 Importar Lote de Inquéritos (CSV / Tabela)</h3>
+      <p style="font-size:12px; color:#475569; margin:0 0 8px 0;">
+        Formato por linha (separado por <code>;</code> ou TAB): <code>Nº IP ; Data Instauração (AAAA-MM-DD ou DD/MM/AAAA) ; Indiciado ; Natureza ; Prazo (10/30/90)</code>. IPs já cadastrados são ignorados automaticamente.
+      </p>
+      <div style="margin-bottom:8px;">
+        <input type="file" accept=".csv,.txt" onchange="lerCsvLoteIp(this)">
+      </div>
+      <textarea id="txt-lote-ip" rows="8" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-family:Consolas,monospace;" placeholder="145/2026;10/01/2026;Fulano de Tal;Furto Qualificado;30&#10;146/2026;12/01/2026;Beltrano;Tráfico de Drogas;90"></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button type="button" class="btn btn-cinza" onclick="fecharModalPainel('modal-lote-ip')">Cancelar</button>
+        <button type="button" class="btn btn-verde" onclick="executarImportLoteIp()">📥 Importar Lote</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DESPACHO JUDICIAL / DILACAO DE PRAZO -->
+  <div id="modal-dilacao-ip" class="no-print" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.72); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; color:#0f172a; border-radius:10px; max-width:620px; width:100%; padding:18px; max-height:90vh; overflow-y:auto; box-shadow:0 12px 30px rgba(0,0,0,0.35);">
+      <h3 style="margin:0 0 6px 0; color:#1a365d;">⚖️ Despacho do Juiz — Renovação de Prazo do IP</h3>
+      <p style="font-size:12px; color:#475569; margin:0 0 10px 0;">
+        A renovação do prazo do IP ocorre somente após o <strong>despacho judicial concedendo a dilação</strong>. Cole o despacho abaixo para detectar os dias automaticamente ou informe manualmente:
+      </p>
+      <input type="hidden" id="dil-ip-id">
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:8px 10px; margin-bottom:10px; font-size:12.5px;">
+        <strong>IP:</strong> <span id="dil-ip-num">-</span> &nbsp;|&nbsp; <strong>Vencimento Atual:</strong> <span id="dil-ip-atual">-</span>
+      </div>
+      <textarea id="txt-despacho-dilacao" rows="4" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; margin-bottom:8px;" placeholder="Cole aqui o despacho do Juiz (ex.: 'Defiro a dilação de prazo pelo período de 30 dias...')" oninput="extrairDiasDespachoDilacao()"></textarea>
+      <div class="grid-form" style="margin-bottom:10px;">
+        <div>
+          <label>Data do Despacho / Ciência:</label>
+          <input type="date" id="dil-data-despacho" onchange="recalcularNovaDataDilacao()">
+        </div>
+        <div>
+          <label>Dias Concedidos pelo Juiz:</label>
+          <div style="display:flex; gap:5px;">
+            <input type="number" id="dil-dias" value="30" min="1" onchange="recalcularNovaDataDilacao()" oninput="recalcularNovaDataDilacao()">
+            <button type="button" class="btn btn-cinza" style="padding:5px 8px; font-size:11px;" onclick="setarDiasDilacao(30)">+30d</button>
+            <button type="button" class="btn btn-cinza" style="padding:5px 8px; font-size:11px;" onclick="setarDiasDilacao(60)">+60d</button>
+            <button type="button" class="btn btn-cinza" style="padding:5px 8px; font-size:11px;" onclick="setarDiasDilacao(90)">+90d</button>
+          </div>
+        </div>
+        <div>
+          <label>Nova Data Limite (calculada ou manual):</label>
+          <input type="date" id="dil-nova-data">
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn btn-cinza" onclick="fecharModalPainel('modal-dilacao-ip')">Cancelar</button>
+        <button type="button" class="btn btn-verde" onclick="confirmarDilacaoJudicial()">✅ Registrar Despacho &amp; Renovar Prazo</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+function fecharModalPainel(id) {
+  var el = document.getElementById(id);
+  if (el) el.style.display = 'none';
+}
+
+function criarBotoesAcaoIP(tr, ip) {
+  var td = document.createElement('td');
+  td.className = 'col-acao';
+  var bDil = document.createElement('button');
+  bDil.type = 'button'; bDil.className = 'btn-mini'; bDil.style.background = '#7c3aed';
+  bDil.innerText = '⚖️ Dilação';
+  bDil.title = 'Registrar despacho do Juiz concedendo dilação de prazo';
+  bDil.onclick = function() { abrirModalDilacao(ip); };
+  var b1 = document.createElement('button');
+  b1.type = 'button'; b1.className = 'btn-mini'; b1.style.background = '#0284c7'; b1.innerText = 'Editar';
+  b1.onclick = function() { editarIP(ip); };
+  var b2 = document.createElement('button');
+  b2.type = 'button'; b2.className = 'btn-mini'; b2.style.background = '#dc2626'; b2.innerText = 'Excluir';
+  b2.onclick = function() { excluirItem('inqueritos', ip.id); };
+  td.appendChild(bDil); td.appendChild(b1); td.appendChild(b2);
+  tr.appendChild(td);
+}
+
+function criarBotoesAcaoCaut(tr, c) {
+  var td = document.createElement('td');
+  td.className = 'col-acao';
+  var bCapa = document.createElement('button');
+  bCapa.type = 'button'; bCapa.className = 'btn-mini'; bCapa.style.background = '#1e3a8a';
+  bCapa.innerText = '📋 Capa MBA';
+  bCapa.title = 'Abrir Gerador de Capa de Operação com os dados desta cautelar';
+  bCapa.onclick = function() { abrirCapaOperacaoDeCautelar(c); };
+  var b1 = document.createElement('button');
+  b1.type = 'button'; b1.className = 'btn-mini'; b1.style.background = '#0284c7'; b1.innerText = 'Editar';
+  b1.onclick = function() { editarCaut(c); };
+  var b2 = document.createElement('button');
+  b2.type = 'button'; b2.className = 'btn-mini'; b2.style.background = '#dc2626'; b2.innerText = 'Excluir';
+  b2.onclick = function() { excluirItem('cautelares', c.id); };
+  td.appendChild(bCapa); td.appendChild(b1); td.appendChild(b2);
+  tr.appendChild(td);
+}
+
+function obterHubPortPainel() {
+  try {
+    var qs = new URLSearchParams(window.location.search);
+    var p = Number(qs.get('hub_port') || localStorage.getItem('escriba_hub_port') || 8080);
+    if (qs.get('hub_port')) localStorage.setItem('escriba_hub_port', String(p));
+    return p || 8080;
+  } catch (e) { return 8080; }
+}
+
+async function abrirCapaOperacaoDeCautelar(c) {
+  var host = window.location.hostname || '127.0.0.1';
+  var portaCapa = 8084;
+  var hubPort = obterHubPortPainel();
+  try {
+    var res = await fetch('http://' + host + ':' + hubPort + '/api/hub/apps-portas');
+    if (res.ok) {
+      var j = await res.json();
+      if (j && j.apps && j.apps.capa_operacao) portaCapa = j.apps.capa_operacao;
+    }
+  } catch (e) {}
+  var params = new URLSearchParams({
+    ip: c.procedimento || '',
+    eproc: c.numero_processo || '',
+    obs: c.observacao || ('Medida Cautelar: ' + (c.tipo || '')),
+    hub_port: String(hubPort)
+  });
+  window.open('http://' + host + ':' + portaCapa + '/?' + params.toString(), '_blank');
+}
+
+function abrirModalImportIp() {
+  document.getElementById('txt-import-ip-oficial').value = '';
+  document.getElementById('lbl-arq-ip-oficial').textContent = '';
+  document.getElementById('modal-import-ip').style.display = 'flex';
+}
+
+function lerArquivoIpOficial(input) {
+  var f = input.files && input.files[0];
+  if (!f) return;
+  document.getElementById('lbl-arq-ip-oficial').textContent = f.name;
+  var reader = new FileReader();
+  if (/\.pdf$/i.test(f.name)) {
+    reader.onload = function(ev) {
+      var u8 = new Uint8Array(ev.target.result);
+      var raw = new TextDecoder('latin1').decode(u8);
+      var blocos = raw.match(/\(([^()]{2,300})\)/g) || [];
+      var txt = blocos.map(function(s) {
+        return s.slice(1, -1).replace(/\\([()\\])/g, '$1').replace(/\\r|\\n/g, ' ');
+      }).join(' ').replace(/\s{2,}/g, ' ').trim();
+      document.getElementById('txt-import-ip-oficial').value = txt || 'Não foi possível extrair texto automático deste PDF. Copie o texto do sistema oficial e cole aqui.';
+    };
+    reader.readAsArrayBuffer(f);
+  } else {
+    reader.onload = function(ev) {
+      document.getElementById('txt-import-ip-oficial').value = ev.target.result || '';
+    };
+    reader.readAsText(f, 'utf-8');
+  }
+  input.value = '';
+}
+
+function converterDataBrParaIso(dtBr) {
+  if (!dtBr) return '';
+  var m = dtBr.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if (!m) return '';
+  return m[3] + '-' + m[2] + '-' + m[1];
+}
+
+function processarImportIpOficial(salvarDireto) {
+  var t = document.getElementById('txt-import-ip-oficial').value || '';
+  if (!t.trim()) return alert('Cole o texto ou carregue um PDF/TXT do sistema oficial.');
+  var mIp = t.match(/(?:Inqu[eé]rito(?:\s+Policial)?|IP|Procedimento)\s*(?:n[º°]?\.?)?\s*[:\-]?\s*(\d{1,6}(?:[\/\-]\d{4})?(?:[\-\.]\d+)?)/i) || t.match(/\b(\d{2,5}\/20\d{2})\b/);
+  var mData = t.match(/(?:Instauração|Instaurado\s+em|Data\s+do\s+Fato|Portaria\s+em|Data)[:\s]*(\d{2}\/\d{2}\/\d{4})/i) || t.match(/\b(\d{2}\/\d{2}\/20\d{2})\b/);
+  var mInd = t.match(/(?:Indiciado|Investigado|Autor\s+do\s+Fato|Suspeito|Envolvido)[:\s\-]+([^\n\r;]{3,80})/i);
+  var mNat = t.match(/(?:Natureza|Tipifica[çc][ãa]o|Delito|Incid[êe]ncia\s+Penal|Fato)[:\s\-]+([^\n\r;]{3,80})/i);
+
+  var numIp = mIp ? mIp[1].trim() : '';
+  var dtInst = mData ? converterDataBrParaIso(mData[1]) : new Date().toISOString().slice(0, 10);
+  var indiciado = mInd ? mInd[1].trim() : '';
+  var natureza = mNat ? mNat[1].trim() : '';
+  var ehPreso = /r[eé]u\s*preso|preso\s*em\s*flagrante|pris[ãa]o\s*preventiva|flagrante\s*delito/i.test(t);
+  var ehTrafico = /tr[aá]fico|11\.343|drogas|entorpecente/i.test(t);
+  var enq = 'Comum: Réu Solto (30 dias)';
+  if (ehTrafico && ehPreso) enq = 'Tráfico / Drogas: Réu Preso (30 dias)';
+  else if (ehTrafico) enq = 'Tráfico / Drogas: Réu Solto (90 dias)';
+  else if (ehPreso) enq = 'Comum: Réu Preso (10 dias)';
+
+  document.getElementById('ip-id').value = '';
+  document.getElementById('ip-num').value = numIp;
+  document.getElementById('ip-instauracao').value = dtInst;
+  document.getElementById('ip-ind').value = indiciado;
+  document.getElementById('ip-nat').value = natureza;
+  document.getElementById('ip-prazo-tipo').value = enq;
+  document.getElementById('ip-inicio').value = dtInst;
+  document.getElementById('ip-status').value = 'Em Andamento';
+  calcularPrazoAuto();
+  fecharModalPainel('modal-import-ip');
+  if (salvarDireto && numIp) {
+    salvarIP();
+  }
+}
+
+function abrirModalLoteIp() {
+  document.getElementById('txt-lote-ip').value = '';
+  document.getElementById('modal-lote-ip').style.display = 'flex';
+}
+
+function lerCsvLoteIp(input) {
+  var f = input.files && input.files[0];
+  if (!f) return;
+  var r = new FileReader();
+  r.onload = function(ev) { document.getElementById('txt-lote-ip').value = ev.target.result || ''; };
+  r.readAsText(f, 'utf-8');
+  input.value = '';
+}
+
+function executarImportLoteIp() {
+  var raw = (document.getElementById('txt-lote-ip').value || '').trim();
+  if (!raw) return alert('Cole ou carregue o arquivo CSV.');
+  var linhas = raw.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
+  var itens = [];
+  linhas.forEach(function(ln) {
+    if (/^numero_ip|^n[º°]?\s*ip/i.test(ln)) return;
+    var sep = ln.indexOf(';') !== -1 ? ';' : (ln.indexOf('\t') !== -1 ? '\t' : ',');
+    var cols = ln.split(sep).map(function(c) { return c.trim(); });
+    var num = cols[0] || '';
+    if (!num) return;
+    var dtRaw = cols[1] || '';
+    var dtIso = /^\d{4}-\d{2}-\d{2}$/.test(dtRaw) ? dtRaw : (converterDataBrParaIso(dtRaw) || new Date().toISOString().slice(0, 10));
+    var ind = cols[2] || '';
+    var nat = cols[3] || '';
+    var dias = parseInt(cols[4] || '30', 10);
+    if (isNaN(dias) || dias <= 0) dias = 30;
+    var enq = dias === 10 ? 'Comum: Réu Preso (10 dias)' : (dias === 90 ? 'Tráfico / Drogas: Réu Solto (90 dias)' : 'Comum: Réu Solto (30 dias)');
+    var dtP = new Date(dtIso + 'T12:00:00');
+    dtP.setDate(dtP.getDate() + dias);
+    itens.push({
+      numero_ip: num,
+      data_instauracao: dtIso,
+      indiciado: ind,
+      natureza: nat,
+      enquadramento_prazo: enq,
+      data_inicio: dtIso,
+      data_prazo: dtP.toISOString().slice(0, 10),
+      status: cols[5] || 'Em Andamento'
+    });
+  });
+  if (!itens.length) return alert('Nenhum IP válido encontrado.');
+  fetch('/api/ip/lote', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ itens: itens })
+  }).then(function(r) { return r.json(); }).then(function(res) {
+    fecharModalPainel('modal-lote-ip');
+    carregarTudo();
+    alert('Importação concluída! ' + (res.inseridos || 0) + ' novo(s) IP(s) cadastrado(s).');
+  });
+}
+
+function abrirModalDilacao(ip) {
+  document.getElementById('dil-ip-id').value = ip.id;
+  document.getElementById('dil-ip-num').textContent = ip.numero_ip || '-';
+  document.getElementById('dil-ip-atual').textContent = formatarDataSimples(ip.data_prazo);
+  document.getElementById('txt-despacho-dilacao').value = '';
+  var hojeISO = new Date().toISOString().slice(0, 10);
+  document.getElementById('dil-data-despacho').value = hojeISO;
+  document.getElementById('dil-dias').value = '30';
+  recalcularNovaDataDilacao();
+  document.getElementById('modal-dilacao-ip').style.display = 'flex';
+}
+
+function setarDiasDilacao(d) {
+  document.getElementById('dil-dias').value = String(d);
+  recalcularNovaDataDilacao();
+}
+
+function recalcularNovaDataDilacao() {
+  var base = document.getElementById('dil-data-despacho').value;
+  var dias = parseInt(document.getElementById('dil-dias').value || '30', 10);
+  if (!base || isNaN(dias)) return;
+  var d = new Date(base + 'T12:00:00');
+  d.setDate(d.getDate() + dias);
+  document.getElementById('dil-nova-data').value = d.toISOString().slice(0, 10);
+}
+
+function extrairDiasDespachoDilacao() {
+  var t = document.getElementById('txt-despacho-dilacao').value || '';
+  var mDias = t.match(/(\d{1,3})\s*(?:\([^)]+\)\s*)?dias/i);
+  if (mDias) {
+    document.getElementById('dil-dias').value = mDias[1];
+    recalcularNovaDataDilacao();
+  }
+  var mDt = t.match(/(\d{2}\/\d{2}\/20\d{2})/);
+  if (mDt) {
+    var iso = converterDataBrParaIso(mDt[1]);
+    if (iso) {
+      document.getElementById('dil-data-despacho').value = iso;
+      recalcularNovaDataDilacao();
+    }
+  }
+}
+
+function confirmarDilacaoJudicial() {
+  var id = document.getElementById('dil-ip-id').value;
+  var ip = (dadosGlobais.inqueritos || []).find(function(x) { return String(x.id) === String(id); });
+  if (!ip) return;
+  var dias = document.getElementById('dil-dias').value || '30';
+  var dtDesp = document.getElementById('dil-data-despacho').value;
+  var novaData = document.getElementById('dil-nova-data').value;
+  if (!novaData) return alert('Informe a nova data limite.');
+  var payload = {
+    id: ip.id,
+    numero_ip: ip.numero_ip,
+    data_instauracao: ip.data_instauracao,
+    indiciado: ip.indiciado,
+    natureza: ip.natureza,
+    enquadramento_prazo: 'Dilação Judicial (+' + dias + ' dias)',
+    data_inicio: dtDesp || ip.data_inicio,
+    data_prazo: novaData,
+    status: 'Em Andamento'
+  };
+  fetch('/api/ip/salvar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function() {
+    fecharModalPainel('modal-dilacao-ip');
+    carregarTudo();
+  });
 }
 </script>
 </body>
