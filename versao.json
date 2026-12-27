@@ -1,11 +1,12 @@
 {
-  "versao": "1.0.5",
+  "versao": "1.0.7",
   "html": "index.html",
+  "servidor": "servidor_controle.pyw",
   "arquivos": [
     "index.html",
     "servidor_controle.pyw",
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Sincronizacao automatica do nome da unidade com o perfil unico do ESCRIBA HUB."
+  "notas": "Campo Policial Responsavel (Carga) nos IPs, transferencia rapida de carga, filtro por policial e correcao na extracao da data de instauracao da capa."
 }

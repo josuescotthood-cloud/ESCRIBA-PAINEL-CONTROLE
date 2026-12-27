@@ -71,8 +71,13 @@ def init_db():
         enquadramento_prazo TEXT,
         data_inicio TEXT,
         data_prazo TEXT,
-        status TEXT
+        status TEXT,
+        responsavel TEXT DEFAULT ''
     )""")
+    c.execute("PRAGMA table_info(inqueritos)")
+    cols_ip = [r[1] for r in c.fetchall()]
+    if "responsavel" not in cols_ip:
+        c.execute("ALTER TABLE inqueritos ADD COLUMN responsavel TEXT DEFAULT ''")
     c.execute("""CREATE TABLE IF NOT EXISTS cautelares (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         data_registro TEXT,
@@ -148,21 +153,37 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if body.get("id"):
                 c.execute("""UPDATE inqueritos SET
                     numero_ip=?, data_instauracao=?, indiciado=?, natureza=?,
-                    enquadramento_prazo=?, data_inicio=?, data_prazo=?, status=?
+                    enquadramento_prazo=?, data_inicio=?, data_prazo=?, status=?, responsavel=?
                     WHERE id=?""",
                     (body.get("numero_ip", ""), body.get("data_instauracao", ""),
                      body.get("indiciado", ""), body.get("natureza", ""),
                      body.get("enquadramento_prazo", ""), body.get("data_inicio", ""),
                      body.get("data_prazo", ""), body.get("status", "Em Andamento"),
+                     (body.get("responsavel") or "").strip(),
                      body["id"]))
             else:
                 c.execute("""INSERT INTO inqueritos
-                    (numero_ip, data_instauracao, indiciado, natureza, enquadramento_prazo, data_inicio, data_prazo, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (numero_ip, data_instauracao, indiciado, natureza, enquadramento_prazo, data_inicio, data_prazo, status, responsavel)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (body.get("numero_ip", ""), body.get("data_instauracao", ""),
                      body.get("indiciado", ""), body.get("natureza", ""),
                      body.get("enquadramento_prazo", ""), body.get("data_inicio", ""),
-                     body.get("data_prazo", ""), body.get("status", "Em Andamento")))
+                     body.get("data_prazo", ""), body.get("status", "Em Andamento"),
+                     (body.get("responsavel") or "").strip()))
+
+        elif self.path == "/api/ip/mudar-carga":
+            ip_id = body.get("id")
+            resp_nome = (body.get("responsavel") or "").strip()
+            if ip_id:
+                c.execute("UPDATE inqueritos SET responsavel=? WHERE id=?", (resp_nome, ip_id))
+                conn.commit()
+                conn.close()
+                self.responder_json({"status": "ok", "atualizado": True, "id": ip_id, "responsavel": resp_nome})
+                return
+            conn.commit()
+            conn.close()
+            self.responder_json({"status": "ok", "atualizado": False})
+            return
 
         elif self.path == "/api/cautelar/salvar":
             if body.get("id"):
@@ -232,13 +253,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if c.fetchone():
                     continue
                 c.execute("""INSERT INTO inqueritos
-                    (numero_ip, data_instauracao, indiciado, natureza, enquadramento_prazo, data_inicio, data_prazo, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (numero_ip, data_instauracao, indiciado, natureza, enquadramento_prazo, data_inicio, data_prazo, status, responsavel)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (num, it.get("data_instauracao", ""),
                      it.get("indiciado", ""), it.get("natureza", ""),
                      it.get("enquadramento_prazo", "Comum: Réu Solto (30 dias)"),
                      it.get("data_inicio", ""), it.get("data_prazo", ""),
-                     it.get("status", "Em Andamento")))
+                     it.get("status", "Em Andamento"),
+                     (it.get("responsavel") or "").strip()))
                 inseridos += 1
             conn.commit()
             conn.close()
