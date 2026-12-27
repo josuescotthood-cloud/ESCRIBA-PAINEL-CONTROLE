@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.12",
+  "versao": "1.0.13",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Logo ESCRIBA fixa na abertura do painel e Brasao PCRS na impressao."
+  "notas": "Leitura de Fato Principal de Registro, rotulo atualizado no formulario e anexo de ocorrencia de cumprimento (Prisao/Mandado/Busca) contando como Cumprido."
 }
