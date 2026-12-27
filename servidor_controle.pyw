@@ -60,7 +60,7 @@ DB_FILE = _resolver_db_file("controle_cautelares_dpsjn.db")
 
 
 def init_db():
-    conn = sqlite3.connect(DB_FILE)
+    conn = sqlite3.connect(DB_FILE, timeout=15.0)
     c = conn.cursor()
     c.execute("""CREATE TABLE IF NOT EXISTS inqueritos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -117,11 +117,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        if self.path == "/" or self.path == "":
+        rota = self.path.split("?", 1)[0]
+        if rota == "/" or rota == "":
             self.path = "/index.html"
             return super().do_GET()
-        elif self.path == "/api/tudo":
-            conn = sqlite3.connect(DB_FILE)
+        elif rota == "/api/tudo":
+            conn = sqlite3.connect(DB_FILE, timeout=15.0)
             conn.row_factory = sqlite3.Row
             c = conn.cursor()
             c.execute("SELECT * FROM inqueritos ORDER BY data_prazo ASC, id DESC")
@@ -144,12 +145,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return super().do_GET()
 
     def do_POST(self):
+        rota = self.path.split("?", 1)[0]
         length = int(self.headers.get("Content-Length", 0))
         body = json.loads(self.rfile.read(length).decode("utf-8"))
-        conn = sqlite3.connect(DB_FILE)
+        conn = sqlite3.connect(DB_FILE, timeout=15.0)
         c = conn.cursor()
 
-        if self.path == "/api/ip/salvar":
+        if rota == "/api/ip/salvar":
             if body.get("id"):
                 c.execute("""UPDATE inqueritos SET
                     numero_ip=?, data_instauracao=?, indiciado=?, natureza=?,
@@ -171,7 +173,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                      body.get("data_prazo", ""), body.get("status", "Em Andamento"),
                      (body.get("responsavel") or "").strip()))
 
-        elif self.path == "/api/ip/mudar-carga":
+        elif rota == "/api/ip/mudar-carga":
             ip_id = body.get("id")
             resp_nome = (body.get("responsavel") or "").strip()
             if ip_id:
@@ -185,7 +187,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.responder_json({"status": "ok", "atualizado": False})
             return
 
-        elif self.path == "/api/cautelar/salvar":
+        elif rota == "/api/cautelar/salvar":
             if body.get("id"):
                 c.execute("""UPDATE cautelares SET
                     data_registro=?, data_peticao=?, procedimento=?, numero_processo=?,
@@ -204,7 +206,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                      body.get("tipo", ""), body.get("status", ""),
                      body.get("observacao", "")))
 
-        elif self.path == "/api/prisao/salvar":
+        elif rota == "/api/prisao/salvar":
             if body.get("id"):
                 c.execute("""UPDATE prisoes SET
                     data_hora=?, nome_preso=?, tipo_prisao=?, procedimento=?,
@@ -222,7 +224,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                      body.get("tipo_prisao", ""), body.get("procedimento", ""),
                      body.get("numero_processo", ""), body.get("origem_cautelar", "Não")))
 
-        elif self.path == "/api/ip/atualizar-status":
+        elif rota == "/api/ip/atualizar-status":
             num_ip = (body.get("numero_ip") or "").strip()
             novo_status = (body.get("status") or "").strip()
             if num_ip and novo_status:
@@ -242,7 +244,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.responder_json({"status": "ok", "atualizado": False})
             return
 
-        elif self.path == "/api/ip/lote":
+        elif rota == "/api/ip/lote":
             itens = body.get("itens") or []
             inseridos = 0
             for it in itens:
@@ -267,12 +269,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.responder_json({"status": "ok", "inseridos": inseridos})
             return
 
-        elif self.path == "/api/excluir":
+        elif rota == "/api/excluir":
             tabela = body.get("tabela", "")
             if tabela in ("inqueritos", "cautelares", "prisoes"):
                 c.execute(f"DELETE FROM {tabela} WHERE id=?", (body["id"],))
 
-        elif self.path == "/api/logo":
+        elif rota == "/api/logo":
             c.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES ('logo', ?)", (body.get("logo", ""),))
 
         conn.commit()

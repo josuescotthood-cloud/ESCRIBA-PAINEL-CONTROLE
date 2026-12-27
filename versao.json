@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.7",
+  "versao": "1.0.8",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Campo Policial Responsavel (Carga) nos IPs, transferencia rapida de carga, filtro por policial e correcao na extracao da data de instauracao da capa."
+  "notas": "Normalizacao de rotas HTTP com query string e SQLite timeout=15s para concorrencia na rede LAN."
 }
