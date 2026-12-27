@@ -75,6 +75,9 @@ tr:nth-child(even) { background: #f8fafc; }
     <div class="ciclo-badge">
       <span>Ciclo Semanal (Sexta 12:00h):</span>
       <strong id="lbl-ciclo">Carregando...</strong>
+      <div style="margin-top:4px;">
+        <span id="hub-status-pill" class="no-print" onclick="verificarStatusHubPainel()" title="Status da conexão com o ESCRIBA HUB (clique para ressincronizar)" style="display:inline-block; background:#1e293b; color:#cbd5e1; border:1px solid #475569; border-radius:999px; padding:2px 9px; font-size:10.5px; font-weight:700; cursor:pointer;">⚪ HUB...</span>
+      </div>
     </div>
   </div>
   <div class="box-logo-up no-print" id="box-upload-logo">
@@ -1009,6 +1012,35 @@ async function descobrirHubPainel(host) {
   } catch (e) {}
   return { porta: portPref, apps: {} };
 }
+
+function atualizarPillHubPainel(online, porta) {
+  var el = document.getElementById('hub-status-pill');
+  if (!el) return;
+  if (online) {
+    el.textContent = '🟢 HUB :' + porta;
+    el.style.background = '#dcfce7';
+    el.style.color = '#166534';
+    el.style.borderColor = '#86efac';
+    el.title = 'Conectado ao ESCRIBA HUB na porta :' + porta + ' (Integração com Capas MBA e rede ativa). Clique para ressincronizar.';
+  } else {
+    el.textContent = '⚪ HUB offline';
+    el.style.background = '#1e293b';
+    el.style.color = '#cbd5e1';
+    el.style.borderColor = '#475569';
+    el.title = 'ESCRIBA HUB não detectado nas portas 8080–8095. Clique para tentar novamente.';
+  }
+}
+
+async function verificarStatusHubPainel() {
+  var host = window.location.hostname || '127.0.0.1';
+  var info = await descobrirHubPainel(host);
+  if (info && info.apps && Object.keys(info.apps).length) {
+    atualizarPillHubPainel(true, info.hubPort);
+  } else {
+    atualizarPillHubPainel(false, null);
+  }
+}
+window.addEventListener('DOMContentLoaded', verificarStatusHubPainel);
 
 async function abrirCapaOperacaoDeCautelar(c) {
   var host = window.location.hostname || '127.0.0.1';

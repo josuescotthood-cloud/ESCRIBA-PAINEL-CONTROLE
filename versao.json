@@ -1,10 +1,11 @@
 {
-  "versao": "1.0.3",
+  "versao": "1.0.4",
   "html": "index.html",
   "arquivos": [
-    "servidor_controle.pyw",
     "index.html",
-    "versao.json"
+    "servidor_controle.pyw",
+    "versao.json",
+    "icon-192.png"
   ],
-  "notas": "Auto-descoberta automatica de portas do ESCRIBA HUB (8080-8095) na ponte para Capa de Operacao (MBA)."
+  "notas": "Indicador visual discreto de conexao e porta ativa do ESCRIBA HUB no topo."
 }
