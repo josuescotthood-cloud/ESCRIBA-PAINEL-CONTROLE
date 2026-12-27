@@ -402,11 +402,7 @@ function atualizarLabelCiclo() {
 function carregarTudo() {
   fetch('/api/tudo').then(function(r) { return r.json(); }).then(function(dados) {
     dadosGlobais = dados;
-    if (dadosGlobais.logo) {
-      var imgL = document.getElementById('logo-pcrs');
-      imgL.src = dadosGlobais.logo;
-      imgL.style.display = 'block';
-    }
+    // logo ESCRIBA mantida no topo
     renderizarIPs();
     renderizarCautelares();
     renderizarPrisoes();

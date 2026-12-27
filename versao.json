@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.11",
+  "versao": "1.0.12",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Padronizacao visual: logo ESCRIBA no painel e brasao oficial da PCRS para impressao."
+  "notas": "Logo ESCRIBA fixa na abertura do painel e Brasao PCRS na impressao."
 }
