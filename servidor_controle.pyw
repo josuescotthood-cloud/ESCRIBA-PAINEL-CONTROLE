@@ -6,6 +6,51 @@ import os
 import sys
 from datetime import datetime
 
+import base64
+import zlib
+import re
+
+def _extrair_texto_pdf_bytes(raw_bytes):
+    if not raw_bytes:
+        return ""
+    partes = []
+    latin = raw_bytes.decode("latin1", errors="ignore")
+    for m in re.finditer(r"stream[\r\n]+([\s\S]*?)[\r\n]+endstream", latin):
+        stream_bytes = m.group(1).encode("latin1", errors="ignore")
+        dec = ""
+        for wbits in (zlib.MAX_WBITS, -zlib.MAX_WBITS, 47):
+            try:
+                dec = zlib.decompress(stream_bytes, wbits).decode("latin1", errors="ignore")
+                break
+            except Exception:
+                dec = ""
+        if not dec:
+            dec = m.group(1)
+        dec_norm = re.sub(r"\b(Td|TD|T\*|Tm)\b", " \n ", dec)
+        for linha in dec_norm.splitlines():
+            pedacos_linha = []
+            for tok in re.finditer(r"\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9A-Fa-f\s]{2,})>", linha):
+                if tok.group(1) is not None:
+                    s = tok.group(1)
+                    s = re.sub(r"\\([()\\])", r"\1", s)
+                    s = s.replace("\\n", " ").replace("\\r", " ").replace("\\t", " ")
+                    pedacos_linha.append(s)
+                elif tok.group(2) is not None:
+                    hx = re.sub(r"\s+", "", tok.group(2))
+                    if len(hx) >= 2 and len(hx) % 2 == 0:
+                        try:
+                            b = bytes.fromhex(hx)
+                            if b.startswith(b"\xfe\xff"):
+                                pedacos_linha.append(b[2:].decode("utf-16-be", errors="ignore"))
+                            else:
+                                pedacos_linha.append(b.decode("latin1", errors="ignore"))
+                        except Exception:
+                            pass
+            txt_ln = "".join(pedacos_linha).strip()
+            if txt_ln:
+                partes.append(txt_ln)
+    return "\n".join(partes).strip()
+
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 def _obter_porta(padrao):
@@ -267,6 +312,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             conn.commit()
             conn.close()
             self.responder_json({"status": "ok", "inseridos": inseridos})
+            return
+
+        elif rota == "/api/extrair-pdf":
+            try:
+                b64 = body.get("pdf_base64", "")
+                if "," in b64:
+                    b64 = b64.split(",", 1)[1]
+                raw_pdf = base64.b64decode(b64)
+                txt_pdf = _extrair_texto_pdf_bytes(raw_pdf)
+                conn.close()
+                self.responder_json({"status": "ok", "texto": txt_pdf})
+            except Exception as e:
+                conn.close()
+                self.responder_json({"status": "erro", "erro": str(e), "texto": ""})
             return
 
         elif rota == "/api/excluir":

@@ -1195,10 +1195,11 @@ function atualizarPillHubPainel(online, porta) {
 async function verificarStatusHubPainel() {
   var host = window.location.hostname || '127.0.0.1';
   var info = await descobrirHubPainel(host);
-  if (info && info.apps && Object.keys(info.apps).length) {
-    atualizarPillHubPainel(true, info.hubPort);
+  var portaHub = info && (info.porta || info.hubPort);
+  if (info && info.apps && Object.keys(info.apps).length && portaHub) {
+    atualizarPillHubPainel(true, portaHub);
     try {
-      var rPf = await fetch('http://' + host + ':' + info.hubPort + '/api/hub/perfil', { cache: 'no-store' });
+      var rPf = await fetch('http://' + host + ':' + portaHub + '/api/hub/perfil', { cache: 'no-store' });
       if (rPf.ok) {
         var jPf = await rPf.json();
         if (jPf && jPf.ok && jPf.perfil) {
@@ -1240,25 +1241,69 @@ function abrirModalImportIp() {
   document.getElementById('modal-import-ip').style.display = 'flex';
 }
 
+async function extrairPdfNoNavegadorFallback(u8) {
+  var raw = new TextDecoder('latin1').decode(u8);
+  var chunks = [];
+  var reStream = /stream[\r\n]+([\s\S]*?)[\r\n]+endstream/g;
+  var m;
+  while ((m = reStream.exec(raw)) !== null) {
+    var streamStr = m[1];
+    var dec = streamStr;
+    if (typeof DecompressionStream !== 'undefined') {
+      try {
+        var bytes = new Uint8Array(streamStr.length);
+        for (var i = 0; i < streamStr.length; i++) bytes[i] = streamStr.charCodeAt(i) & 255;
+        var ds = new DecompressionStream('deflate');
+        var writer = ds.writable.getWriter();
+        writer.write(bytes);
+        writer.close();
+        var buf = await new Response(ds.readable).arrayBuffer();
+        dec = new TextDecoder('latin1').decode(new Uint8Array(buf));
+      } catch (e) { dec = streamStr; }
+    }
+    var blocos = dec.match(/\(([^()\\]*(?:\\.[^()\\]*)*)\)/g) || [];
+    blocos.forEach(function(s) {
+      chunks.push(s.slice(1, -1).replace(/\\([()\\])/g, '$1').replace(/\\r|\\n/g, ' '));
+    });
+  }
+  return chunks.join(' ').replace(/\s{2,}/g, ' ').trim();
+}
+
 function lerArquivoIpOficial(input) {
   var f = input.files && input.files[0];
   if (!f) return;
   document.getElementById('lbl-arq-ip-oficial').textContent = f.name;
+  var txtEl = document.getElementById('txt-import-ip-oficial');
   var reader = new FileReader();
   if (/\.pdf$/i.test(f.name)) {
-    reader.onload = function(ev) {
-      var u8 = new Uint8Array(ev.target.result);
-      var raw = new TextDecoder('latin1').decode(u8);
-      var blocos = raw.match(/\(([^()]{2,300})\)/g) || [];
-      var txt = blocos.map(function(s) {
-        return s.slice(1, -1).replace(/\\([()\\])/g, '$1').replace(/\\r|\\n/g, ' ');
-      }).join(' ').replace(/\s{2,}/g, ' ').trim();
-      document.getElementById('txt-import-ip-oficial').value = txt || 'Não foi possível extrair texto automático deste PDF. Copie o texto do sistema oficial e cole aqui.';
+    txtEl.value = 'Extraindo texto do PDF...';
+    reader.onload = async function(ev) {
+      var buf = ev.target.result;
+      var u8 = new Uint8Array(buf);
+      var txt = '';
+      try {
+        var bin = '';
+        for (var i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
+        var b64 = btoa(bin);
+        var res = await fetch('/api/extrair-pdf', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pdf_base64: b64 })
+        });
+        if (res.ok) {
+          var j = await res.json();
+          if (j && j.texto) txt = j.texto;
+        }
+      } catch (e) {}
+      if (!txt) {
+        txt = await extrairPdfNoNavegadorFallback(u8);
+      }
+      txtEl.value = txt || 'Este PDF parece ser uma imagem escaneada sem texto selecionável. Se abrir no navegador, tente selecionar (Ctrl+A / Ctrl+C) ou preencha os campos manualmente.';
     };
     reader.readAsArrayBuffer(f);
   } else {
     reader.onload = function(ev) {
-      document.getElementById('txt-import-ip-oficial').value = ev.target.result || '';
+      txtEl.value = ev.target.result || '';
     };
     reader.readAsText(f, 'utf-8');
   }
