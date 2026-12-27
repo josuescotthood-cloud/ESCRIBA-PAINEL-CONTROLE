@@ -983,17 +983,39 @@ function obterHubPortPainel() {
   } catch (e) { return 8080; }
 }
 
+async function descobrirHubPainel(host) {
+  var portPref = obterHubPortPainel();
+  var candidatas = Array.from(new Set([portPref, 8080, 8081, 8082, 8083, 8084, 8085, 8086, 8087, 8088, 8089, 8090, 8091, 8092, 8093, 8094, 8095].filter(function(n) { return n > 0; })));
+  var testar = function(ph) {
+    return new Promise(function(resolve, reject) {
+      var ctrl = new AbortController();
+      var tmr = setTimeout(function() { ctrl.abort(); }, 1200);
+      fetch('http://' + host + ':' + ph + '/api/hub/apps-portas', { signal: ctrl.signal, cache: 'no-store' })
+        .then(function(r) { return r.ok ? r.json() : Promise.reject(); })
+        .then(function(d) {
+          clearTimeout(tmr);
+          if (d && d.ok && d.apps) resolve({ porta: Number(d.porta_hub) || ph, apps: d.apps });
+          else reject();
+        })
+        .catch(function() { clearTimeout(tmr); reject(); });
+    });
+  };
+  try {
+    var achado = await Promise.any(candidatas.map(testar));
+    if (achado && achado.porta) {
+      try { localStorage.setItem('escriba_hub_port', String(achado.porta)); } catch (e) {}
+      return achado;
+    }
+  } catch (e) {}
+  return { porta: portPref, apps: {} };
+}
+
 async function abrirCapaOperacaoDeCautelar(c) {
   var host = window.location.hostname || '127.0.0.1';
   var portaCapa = 8084;
-  var hubPort = obterHubPortPainel();
-  try {
-    var res = await fetch('http://' + host + ':' + hubPort + '/api/hub/apps-portas');
-    if (res.ok) {
-      var j = await res.json();
-      if (j && j.apps && j.apps.capa_operacao) portaCapa = j.apps.capa_operacao;
-    }
-  } catch (e) {}
+  var hubInfo = await descobrirHubPainel(host);
+  var hubPort = hubInfo.porta || obterHubPortPainel();
+  if (hubInfo.apps && hubInfo.apps.capa_operacao) portaCapa = hubInfo.apps.capa_operacao;
   var params = new URLSearchParams({
     ip: c.procedimento || '',
     eproc: c.numero_processo || '',

@@ -1,10 +1,10 @@
 {
-  "versao": "1.0.2",
+  "versao": "1.0.3",
   "html": "index.html",
   "arquivos": [
-    "index.html",
     "servidor_controle.pyw",
+    "index.html",
     "versao.json"
   ],
-  "notas": "Importacao de IP do sistema oficial (PDF/Copia e Cola/CSV), renovacao de prazo por Despacho Judicial de dilacao, atualizacao de status via Formatador e botao Capa MBA."
+  "notas": "Auto-descoberta automatica de portas do ESCRIBA HUB (8080-8095) na ponte para Capa de Operacao (MBA)."
 }
