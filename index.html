@@ -1036,6 +1036,16 @@ async function verificarStatusHubPainel() {
   var info = await descobrirHubPainel(host);
   if (info && info.apps && Object.keys(info.apps).length) {
     atualizarPillHubPainel(true, info.hubPort);
+    try {
+      var rPf = await fetch('http://' + host + ':' + info.hubPort + '/api/hub/perfil', { cache: 'no-store' });
+      if (rPf.ok) {
+        var jPf = await rPf.json();
+        if (jPf && jPf.ok && jPf.perfil && jPf.perfil.unidade && jPf.perfil.unidade.delegacia) {
+          var sub = document.querySelector('.topo-esq p');
+          if (sub) sub.textContent = jPf.perfil.unidade.delegacia + ' — Controle Cartorário, IPs, Cautelares e Estatístico';
+        }
+      }
+    } catch (ePf) {}
   } else {
     atualizarPillHubPainel(false, null);
   }

@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.4",
+  "versao": "1.0.5",
   "html": "index.html",
   "arquivos": [
     "index.html",
@@ -7,5 +7,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Indicador visual discreto de conexao e porta ativa do ESCRIBA HUB no topo."
+  "notas": "Sincronizacao automatica do nome da unidade com o perfil unico do ESCRIBA HUB."
 }
