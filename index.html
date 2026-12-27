@@ -73,7 +73,7 @@ tr:nth-child(even) { background: #f8fafc; }
       <div>
         <h1>Polícia Civil - Rio Grande do Sul</h1>
         <p>Delegacia de Polícia — Controle Cartorário, IPs, Cautelares e Estatístico</p>
-        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.15 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
+        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.16 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
       </div>
     </div>
     <div class="ciclo-badge">
@@ -325,7 +325,7 @@ tr:nth-child(even) { background: #f8fafc; }
     </table>
   </div>
   <footer class="no-print" style="text-align:center; padding:14px 16px 20px; font-size:11.5px; color:#475569; border-top:1px solid #cbd5e1; margin-top:18px; line-height:1.55;">
-    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.15</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
+    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.16</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
     <div style="font-size:10.5px; color:#64748b; margin-top:2px;">© 2026 — Todos os direitos reservados (Lei nº 9.609/1998 e Lei nº 9.610/1998). Uso institucional e pessoal autorizado.</div>
   </footer>
 </div>
@@ -1331,34 +1331,50 @@ function converterDataBrParaIso(dtBr) {
   return '';
 }
 
+function corrigirMojibakePainel(s) {
+  return String(s || '')
+    .replace(/Ã‰/g, 'É').replace(/ÃŠ/g, 'Ê').replace(/Ã‡/g, 'Ç').replace(/Ãƒ/g, 'Ã')
+    .replace(/Ã¡/g, 'á').replace(/Ã£/g, 'ã').replace(/Ã§/g, 'ç').replace(/Ã©/g, 'é')
+    .replace(/Ãª/g, 'ê').replace(/Ã³/g, 'ó').replace(/Ãº/g, 'ú').replace(/Ã­/g, 'í')
+    .replace(/Âº/g, 'º').replace(/Â°/g, '°');
+}
+
+function normalizarSemAcentoPainel(s) {
+  return corrigirMojibakePainel(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
 function extrairDataInstauracaoTexto(t) {
+  var norm = normalizarSemAcentoPainel(t);
   var padroes = [
-    /(?:Data\s+(?:da|de)?\s*Instaura[çc][ãa]o|Instaurad[oa]\s+em|Data\s+(?:da|de)?\s*Portaria|Portaria\s+(?:em|de)|Data\s+(?:da|de)?\s*Autua[çc][ãa]o)\s*[:\-]?[^\d\n]{0,25}(\d{1,2}[\/\.\-]\d{1,2}[\/\.\-]\d{2,4})/i,
-    /(?:Data\s+(?:da|de)?\s*Instaura[çc][ãa]o|Instaurad[oa]\s+em|Data\s+(?:da|de)?\s*Portaria)\s*[:\-]?[^\d\n]{0,25}(\d{1,2}\s+de\s+[a-zç]+\s+de\s+\d{4})/i,
-    /(?:Data\s+do\s+Fato)\s*[:\-]?[^\d\n]{0,20}(\d{1,2}[\/\.\-]\d{1,2}[\/\.\-]\d{2,4})/i
+    /(?:Data\s+(?:da|de)?\s*Instaura.{0,3}o|Instaurad[oa]\s+em|Data\s+(?:da|de)?\s*Portaria|Portaria\s+(?:em|de)|Data\s+(?:da|de)?\s*Autua.{0,3}o|Data\s+(?:de|do)\s*Registro)[\s\S]{0,45}?(\d{1,2}[\/\.\-]\d{1,2}[\/\.\-]\d{2,4})/i,
+    /(?:Data\s+(?:da|de)?\s*Instaura.{0,3}o|Instaurad[oa]\s+em|Data\s+(?:da|de)?\s*Portaria)[\s\S]{0,45}?(\d{1,2}\s+de\s+[a-z]+\s+de\s+\d{4})/i,
+    /(?:Data[\s\-]+Hora(?:[\s\-]+Local)?|Data\s+do\s+Fato|Data\s*\/\s*Hora)[\s\S]{0,40}?(\d{1,2}[\/\.\-]\d{1,2}[\/\.\-]\d{2,4})/i
   ];
   for (var i = 0; i < padroes.length; i++) {
-    var m = t.match(padroes[i]);
+    var m = norm.match(padroes[i]);
     if (m) {
       var iso = converterDataBrParaIso(m[1]);
       if (iso) return iso;
     }
   }
-  var semCabecalho = t.replace(/(?:Impresso|Emitido|Gerado|Consulta)\s+em\s*[:\-]?\s*\d{1,2}[\/\.\-]\d{1,2}[\/\.\-]\d{2,4}/gi, '');
+  var semCabecalho = norm.replace(/(?:Impresso|Emitido|Gerado|Consulta)\s+em[\s\S]{0,20}?\d{1,2}[\/\.\-]\d{1,2}[\/\.\-]\d{2,4}/gi, '');
   var mFallback = semCabecalho.match(/\b(\d{2}[\/\.\-]\d{2}[\/\.\-]20\d{2})\b/);
   return mFallback ? converterDataBrParaIso(mFallback[1]) : '';
 }
 
 function processarImportIpOficial(salvarDireto) {
-  var t = document.getElementById('txt-import-ip-oficial').value || '';
+  var t = corrigirMojibakePainel(document.getElementById('txt-import-ip-oficial').value || '');
   if (!t.trim()) return alert('Cole o texto ou carregue um PDF/TXT do sistema oficial.');
-  var tSemBo = t.replace(/(?:Registro\s+de\s+Ocorr[êe]ncia|Boletim\s+de\s+Ocorr[êe]ncia|Ocorr[êe]ncia\s+Policial|B\.?O\.?)\s*(?:n[º°o\.]*)?\s*[:\-]?\s*\d{1,6}\s*\/\s*\d{4}(?:[\/\-][A-Z0-9\-]+)?/gi, ' ');
-  var mIp = tSemBo.match(/Inqu[eé]rito\s+Policial\s*(?:n[º°o\.]*)?\s*[:\-]?\s*(?:\r?\n\s*)?(\d{1,6}\s*\/\s*\d{4})/i)
-    || tSemBo.match(/(?:Capa\s+de\s+IP|Procedimento\s+Policial|Procedimento|\bIP)\s*(?:n[º°o\.]*)?\s*[:\-]?\s*(?:\r?\n\s*)?(\d{1,6}\s*\/\s*\d{4})/i)
-    || tSemBo.match(/\b(\d{1,6}\/20\d{2})\b/);
+  var tNorm = normalizarSemAcentoPainel(t);
+  var tSemBoNorm = tNorm.replace(/(?:Registro\s+de\s+Ocorr.{0,3}ncia|Boletim\s+de\s+Ocorr.{0,3}ncia|Ocorr.{0,3}ncia\s+Policial|Ocorr.{0,3}ncia|B\.?\s*O\.?)\s*(?:n[º°o\.\s]*)?[:\-]?[\s\S]{0,20}?\d{1,6}\s*\/\s*\d{4}(?:[\/\-][A-Z0-9\-]+)?/gi, ' ');
+  var mIp = tSemBoNorm.match(/Inqu.{0,3}rito\s+Policial[\s\S]{0,35}?(?:n[º°o\.\s]*[:\-]?\s*)?(\d{1,6}\s*\/\s*\d{4})/i)
+    || tNorm.match(/Inqu.{0,3}rito\s+Policial[\s\S]{0,35}?(?:n[º°o\.\s]*[:\-]?\s*)?(\d{1,6}\s*\/\s*\d{4})/i)
+    || tSemBoNorm.match(/(?:Capa\s+de\s+IP|Procedimento\s+Policial|Procedimento|\bIP)\s*(?:n[º°o\.\s]*)?[:\-]?[\s\S]{0,25}?(\d{1,6}\s*\/\s*\d{4})/i)
+    || tSemBoNorm.match(/\b(\d{1,6}\/20\d{2})\b/);
   var dtInst = extrairDataInstauracaoTexto(t) || new Date().toISOString().slice(0, 10);
-  var mInd = t.match(/(?:Indiciado|Investigado|Autor\s+do\s+Fato|Suspeito|Envolvido)[:\s\-]+([^\n\r;]{3,80})/i);
-  var mNat = t.match(/(?:Fato\s+Principal(?:\s+de\s+Registro)?|Fato\s+(?:de|da)\s+(?:Registro|Ocorr[êe]ncia)|Fato\s*(?:\(s\))?\s*(?:Investigado|Apurado|Criminal|T[ií]pico)?s?|Natureza\s*(?:do\s+Fato|Principal)?|Tipifica[çc][ãa]o\s*(?:Penal|Principal)?|Delito|Incid[êe]ncia\s+Penal|Enquadramento)\s*[:\-]+\s*(?:\r?\n\s*)?([^\n\r;]{3,160})/i);
+  var mInd = t.match(/(?:Indiciado|Investigado|Autor\s+do\s+Fato|Suspeito|Envolvido)[:\s\-]+(?:\r?\n\s*)?([^\n\r;]{3,80})/i);
+  var mNatOrig = t.match(/(?:Fato\s+Principal(?:\s+de\s+Registro)?|Fato\s+(?:de|da)\s+(?:Registro|Ocorr[êe]ncia)|Fato\s*(?:\(s\))?\s*(?:Investigado|Apurado|Criminal|T[ií]pico)?s?|Natureza\s*(?:do\s+Fato|Principal)?|Tipifica[çc][ãa]o\s*(?:Penal|Principal)?|Delito|Incid[êe]ncia\s+Penal|Enquadramento)\s*[:\-]?\s*(?:\r?\n\s*)?([^\n\r;]{3,160})/i);
+  var mNatNorm = !mNatOrig ? tNorm.match(/(?:Fato\s+Principal(?:\s+de\s+Registro)?|Fato\s+(?:de|da)\s+(?:Registro|Ocorr.{0,3}ncia)|Fato\s*(?:\(s\))?\s*(?:Investigado|Apurado|Criminal|Tipico)?s?|Natureza\s*(?:do\s+Fato|Principal)?|Tipifica.{0,3}o\s*(?:Penal|Principal)?|Delito|Incidencia\s+Penal|Enquadramento)\s*[:\-]?\s*(?:\r?\n\s*)?([^\n\r;]{3,160})/i) : null;
   var responsavel = '';
   var mTermoResp = t.match(/(?:lavrei\s+este\s+termo\.?\s*|para\s+constar,?\s*)?Eu,\s*([A-ZÀ-Úa-zà-ú][A-ZÀ-Úa-zà-ú\s.\-']{3,80}?)\s*,\s*(?:Escriv[ãa]o?(?:\(ã\))?|Comiss[áa]ri[oa]|Inspetor(?:a)?|Investigador(?:a)?|Agente)\s*(?:de\s+Pol[ií]cia)?/i);
   if (mTermoResp) {
@@ -1373,9 +1389,10 @@ function processarImportIpOficial(salvarDireto) {
     }
   }
 
-  var numIp = mIp ? mIp[1].trim() : '';
+  var numIp = mIp ? mIp[1].replace(/\s+/g, '').trim() : '';
   var indiciado = mInd ? mInd[1].trim() : '';
-  var natureza = mNat ? mNat[1].split(/(?:\s{2,}|\s+(?:V[ií]tima|Indiciado|Investigado|Autor|Local|Data|Delegacia|Autoridade|Escriv[ãa]o|Situa[çc][ãa]o|Processo|eProc)\s*[:\-])/i)[0].trim() : '';
+  var rawNatP = mNatOrig ? mNatOrig[1] : (mNatNorm ? mNatNorm[1] : '');
+  var natureza = rawNatP ? rawNatP.split(/(?:\s{2,}|\s+(?:V[ií]tima|Indiciado|Investigado|Autor|Local|Data[\s\-]+Hora(?:[\s\-]+Local)?|[ÓO]rg[ãa]o\s+Policial|Registro\s+de\s+Ocorr[êe]ncia|Data|Delegacia|Autoridade|Escriv[ãa]o|Situa[çc][ãa]o|Processo|eProc|Fato\s+Secund[áa]rio)\s*[:\-])/i)[0].trim() : '';
   var ehPreso = /r[eé]u\s*preso|preso\s*em\s*flagrante|pris[ãa]o\s*preventiva|flagrante\s*delito/i.test(t);
   var ehTrafico = /tr[aá]fico|11\.343|drogas|entorpecente/i.test(t);
   var enq = 'Comum: Réu Solto (30 dias)';

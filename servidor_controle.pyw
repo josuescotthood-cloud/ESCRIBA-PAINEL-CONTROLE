@@ -14,33 +14,87 @@ def _extrair_texto_pdf_bytes(raw_bytes):
     if not raw_bytes:
         return ""
     partes = []
+    cmap = {}
+    streams_dec = []
     latin = raw_bytes.decode("latin1", errors="ignore")
-    for m in re.finditer(r"stream[\r\n]+([\s\S]*?)[\r\n]+endstream", latin):
+    for m in re.finditer(r"stream[ \t]*(?:\r\n|\n|\r)([\s\S]*?)(?:\r\n|\n|\r)?endstream", latin):
         stream_bytes = m.group(1).encode("latin1", errors="ignore")
         dec = ""
-        for wbits in (zlib.MAX_WBITS, -zlib.MAX_WBITS, 47):
-            try:
-                dec = zlib.decompress(stream_bytes, wbits).decode("latin1", errors="ignore")
+        for cand in (stream_bytes, stream_bytes[:-1] if len(stream_bytes) > 2 else stream_bytes):
+            for wbits in (zlib.MAX_WBITS, -zlib.MAX_WBITS, 47):
+                try:
+                    dec = zlib.decompress(cand, wbits).decode("latin1", errors="ignore")
+                    break
+                except Exception:
+                    dec = ""
+            if dec:
                 break
-            except Exception:
-                dec = ""
         if not dec:
             dec = m.group(1)
+        if "beginbfchar" in dec or "beginbfrange" in dec:
+            def _dec_hex(h):
+                out = ""
+                for i in range(0, len(h) - 3, 4):
+                    out += chr(int(h[i:i+4], 16))
+                if not out and len(h) == 2:
+                    out = chr(int(h, 16))
+                return out
+            for mc in re.finditer(r"beginbfchar([\s\S]*?)endbfchar", dec):
+                for mp in re.finditer(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", mc.group(1)):
+                    t = _dec_hex(mp.group(2))
+                    if t:
+                        cmap[mp.group(1).upper()] = t
+            for mr in re.finditer(r"beginbfrange([\s\S]*?)endbfrange", dec):
+                bloco = mr.group(1)
+                for mra in re.finditer(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[([\s\S]*?)\]", bloco):
+                    ini = int(mra.group(1), 16)
+                    pad_len = len(mra.group(1))
+                    itens = re.findall(r"<([0-9A-Fa-f]+)>", mra.group(3))
+                    for idx, hx_val in enumerate(itens):
+                        t = _dec_hex(hx_val)
+                        if t:
+                            cmap[format(ini + idx, f"0{pad_len}X")] = t
+                for mrg in re.finditer(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", bloco):
+                    ini = int(mrg.group(1), 16)
+                    fim = int(mrg.group(2), 16)
+                    dst = int(mrg.group(3), 16)
+                    pad_len = len(mrg.group(1))
+                    if fim >= ini and (fim - ini) <= 512:
+                        for c in range(ini, fim + 1):
+                            cmap[format(c, f"0{pad_len}X")] = chr(dst)
+                            dst += 1
+        else:
+            streams_dec.append(dec)
+
+    for dec in streams_dec:
         dec_norm = re.sub(r"\b(Td|TD|T\*|Tm)\b", " \n ", dec)
         for linha in dec_norm.splitlines():
             pedacos_linha = []
             for tok in re.finditer(r"\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9A-Fa-f\s]{2,})>", linha):
                 if tok.group(1) is not None:
                     s = tok.group(1)
+                    s = re.sub(r"\\([0-7]{1,3})", lambda mm: chr(int(mm.group(1), 8)), s)
                     s = re.sub(r"\\([()\\])", r"\1", s)
                     s = s.replace("\\n", " ").replace("\\r", " ").replace("\\t", " ")
                     pedacos_linha.append(s)
                 elif tok.group(2) is not None:
-                    hx = re.sub(r"\s+", "", tok.group(2))
+                    hx = re.sub(r"\s+", "", tok.group(2)).upper()
                     if len(hx) >= 2 and len(hx) % 2 == 0:
                         try:
+                            if cmap:
+                                mapped = ""
+                                hits = 0
+                                step = 4 if (len(hx) % 4 == 0 and hx[:2] not in cmap) else 2
+                                for k in range(0, len(hx) - step + 1, step):
+                                    g = hx[k:k+step]
+                                    if g in cmap:
+                                        mapped += cmap[g]
+                                        hits += 1
+                                if hits > 0:
+                                    pedacos_linha.append(mapped)
+                                    continue
                             b = bytes.fromhex(hx)
-                            if b.startswith(b"\xfe\xff"):
+                            if len(b) >= 2 and b[0] == 254 and b[1] == 255:
                                 pedacos_linha.append(b[2:].decode("utf-16-be", errors="ignore"))
                             else:
                                 pedacos_linha.append(b.decode("latin1", errors="ignore"))
