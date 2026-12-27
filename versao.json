@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.14",
+  "versao": "1.0.15",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Prioriza Inquerito Policial sobre Registro de Ocorrencia (BO) na leitura automatica e suporta Fato Principal de Registro + anexo de cumprimento."
+  "notas": "Exibicao de versao (v1.0.15), autoria, contato e direitos autorais no cabecalho e rodape; leitura de Fato Principal de Registro e anexo de ocorrencias de cumprimento."
 }
