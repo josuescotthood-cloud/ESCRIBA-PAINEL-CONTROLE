@@ -73,7 +73,7 @@ tr:nth-child(even) { background: #f8fafc; }
       <div>
         <h1>Polícia Civil - Rio Grande do Sul</h1>
         <p>Delegacia de Polícia — Controle Cartorário, IPs, Cautelares e Estatístico</p>
-        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.17 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
+        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.18 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
       </div>
     </div>
     <div class="ciclo-badge">
@@ -93,6 +93,7 @@ tr:nth-child(even) { background: #f8fafc; }
     <button type="button" class="aba-btn" onclick="abrirAba('ips', this)">2. Inquéritos e Prazos Legais</button>
     <button type="button" class="aba-btn" onclick="abrirAba('caut', this)">3. Buscas, Prisões e Sigilos</button>
     <button type="button" class="aba-btn" onclick="abrirAba('pris', this)">4. Prisões Realizadas</button>
+    <button type="button" class="aba-btn" onclick="abrirAba('proc', this)">5. Processos Judiciais</button>
   </div>
   </div>
   <div id="aba-dash" class="secao ativa">
@@ -194,6 +195,10 @@ tr:nth-child(even) { background: #f8fafc; }
         <input type="text" id="ip-responsavel" list="dl-policiais-ip" placeholder="Selecione ou digite o policial responsável">
         <datalist id="dl-policiais-ip"></datalist>
       </div>
+      <div>
+        <label>Nº Processo Inicial (eProc / Cautelar):</label>
+        <input type="text" id="ip-processo" placeholder="Ex: 5000123-45.2026.8.21.0000">
+      </div>
       <div style="display:flex; align-items:flex-end; gap:6px;">
         <button type="button" class="btn btn-verde" style="width:100%;" onclick="salvarIP()">Salvar Inquérito</button>
         <button type="button" class="btn btn-cinza" onclick="limparFormIP()">Limpar</button>
@@ -211,7 +216,7 @@ tr:nth-child(even) { background: #f8fafc; }
           <option value="Em Andamento">Apenas Em Andamento</option>
           <option value="Relatado / Remetido">Relatado / Remetido</option>
         </select>
-        <input type="text" id="filtro-ip-texto" oninput="renderizarIPs()" placeholder="Buscar por nº IP, indiciado ou fato..." style="min-width:210px; flex:1; max-width:300px;">
+        <input type="text" id="filtro-ip-texto" oninput="renderizarIPs()" placeholder="Buscar por nº IP, nº processo, indiciado ou fato..." style="min-width:210px; flex:1; max-width:300px;">
       </div>
       <span id="lbl-resumo-filtro-ip" style="font-size:12px; font-weight:700; color:#1e3a8a;"></span>
     </div>
@@ -219,6 +224,7 @@ tr:nth-child(even) { background: #f8fafc; }
       <thead>
         <tr>
           <th>Nº IP</th>
+          <th>Processo(s) eProc</th>
           <th>Instauração</th>
           <th>Indiciado</th>
           <th>Natureza</th>
@@ -324,8 +330,89 @@ tr:nth-child(even) { background: #f8fafc; }
       <tbody id="tb-pris"></tbody>
     </table>
   </div>
-  <footer class="no-print" style="text-align:center; padding:14px 16px 20px; font-size:11.5px; color:#475569; border-top:1px solid #cbd5e1; margin-top:18px; line-height:1.55;">
-    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.17</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
+    <div id="aba-proc" class="secao">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+      <h2 style="margin:0; border:none; padding:0;">Processos Judiciais (eProc — IP, Denúncia, MBA, PP e Cautelares)</h2>
+      <div class="no-print" style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-azul" style="background:#1d4ed8;" onclick="abrirModalCopiaColaProcessos()">📋 Lançar por Copia e Cola (eProc)</button>
+      </div>
+    </div>
+    <hr style="border:none; border-top:2px solid #1a365d; margin:0 0 12px 0;">
+
+    <div class="grid-form no-print">
+      <input type="hidden" id="proc-id">
+      <div><label>Número do Processo (eProc):</label><input type="text" id="proc-numero" placeholder="Ex: 5000123-45.2026.8.21.0000"></div>
+      <div>
+        <label>Tipo de Processo:</label>
+        <select id="proc-tipo">
+          <option value="Processo do IP">Processo do IP (Principal)</option>
+          <option value="Denúncia / Ação Penal">Denúncia / Ação Penal</option>
+          <option value="MBA (Mandado de Busca)">MBA (Mandado de Busca)</option>
+          <option value="PP (Prisão Preventiva)">PP (Prisão Preventiva)</option>
+          <option value="PT (Prisão Temporária)">PT (Prisão Temporária)</option>
+          <option value="Cautelar (Sigilo / Outros)">Cautelar (Sigilo / Outros)</option>
+          <option value="Incidente / Restituição / Outro">Incidente / Restituição / Outro</option>
+        </select>
+      </div>
+      <div>
+        <label>IP Vinculado Principal:</label>
+        <input type="text" id="proc-ip" list="dl-ips-painel" placeholder="Ex: 145/2026">
+      </div>
+      <div>
+        <label>IPs Adicionais (separados por vírgula):</label>
+        <input type="text" id="proc-ips-extras" placeholder="Ex: 146/2026, 150/2026">
+      </div>
+      <div>
+        <label>Processo Originário (ex: MBA/PP inicial):</label>
+        <input type="text" id="proc-originario" list="dl-processos-painel" placeholder="Opcional: nº do processo originário">
+      </div>
+      <div>
+        <label>Outros Processos Vinculados (vírgula):</label>
+        <input type="text" id="proc-vinculados" placeholder="Opcional: nºs de processos desdobrados">
+      </div>
+      <div><label>Observação / Alvo:</label><input type="text" id="proc-obs" placeholder="Detalhes opcionais"></div>
+      <div style="display:flex; align-items:flex-end; gap:6px;">
+        <button type="button" class="btn btn-verde" style="width:100%;" onclick="salvarProcesso()">Salvar Processo</button>
+        <button type="button" class="btn btn-cinza" onclick="limparFormProcesso()">Limpar</button>
+      </div>
+    </div>
+
+    <datalist id="dl-ips-painel"></datalist>
+    <datalist id="dl-processos-painel"></datalist>
+
+    <div class="no-print" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:10px;">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1;">
+        <strong style="font-size:12px; color:#0f172a;">⚖️ Filtrar Processos:</strong>
+        <select id="filtro-proc-tipo" onchange="renderizarProcessos()" style="min-width:190px; width:auto;">
+          <option value="">Todos os Tipos</option>
+          <option value="Processo do IP">Processo do IP</option>
+          <option value="Denúncia / Ação Penal">Denúncia / Ação Penal</option>
+          <option value="MBA">MBA</option>
+          <option value="PP">PP</option>
+          <option value="Cautelar">Cautelar</option>
+        </select>
+        <input type="text" id="filtro-proc-texto" oninput="renderizarProcessos()" placeholder="Buscar por nº processo, IP, originário ou observação..." style="min-width:240px; flex:1; max-width:380px;">
+      </div>
+      <span id="lbl-resumo-filtro-proc" style="font-size:12px; font-weight:700; color:#1e3a8a;"></span>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Nº Processo eProc</th>
+          <th>Tipo</th>
+          <th>IP(s) Vinculado(s)</th>
+          <th>Originário / Vinculados</th>
+          <th>Observação</th>
+          <th class="col-acao">Ações</th>
+        </tr>
+      </thead>
+      <tbody id="tb-processos"></tbody>
+    </table>
+  </div>
+
+<footer class="no-print" style="text-align:center; padding:14px 16px 20px; font-size:11.5px; color:#475569; border-top:1px solid #cbd5e1; margin-top:18px; line-height:1.55;">
+    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.18</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
     <div style="font-size:10.5px; color:#64748b; margin-top:2px;">© 2026 — Todos os direitos reservados (Lei nº 9.609/1998 e Lei nº 9.610/1998). Uso institucional e pessoal autorizado.</div>
   </footer>
 </div>
@@ -409,9 +496,11 @@ function carregarTudo() {
   fetch('/api/tudo').then(function(r) { return r.json(); }).then(function(dados) {
     dadosGlobais = dados;
     // logo ESCRIBA mantida no topo
+    atualizarDatalistsVinculos();
     renderizarIPs();
     renderizarCautelares();
     renderizarPrisoes();
+    renderizarProcessos();
     atualizarDashboard();
   }).catch(function() {
     atualizarDashboard();
@@ -519,6 +608,7 @@ function atualizarSelectsPoliciaisIP() {
 function salvarIP() {
   var campoInst = document.getElementById('ip-instauracao');
   var campoResp = document.getElementById('ip-responsavel');
+  var campoProc = document.getElementById('ip-processo');
   var payload = {
     id: document.getElementById('ip-id').value || null,
     numero_ip: document.getElementById('ip-num').value.trim(),
@@ -529,7 +619,8 @@ function salvarIP() {
     data_inicio: document.getElementById('ip-inicio').value,
     data_prazo: document.getElementById('ip-prazo').value,
     status: document.getElementById('ip-status').value,
-    responsavel: campoResp ? campoResp.value.trim() : ""
+    responsavel: campoResp ? campoResp.value.trim() : "",
+    numero_processo: campoProc ? campoProc.value.trim() : ""
   };
   if (!payload.numero_ip || !payload.data_prazo) return alert("Informe o Número do IP e a Data Limite.");
   fetch('/api/ip/salvar', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) })
@@ -547,6 +638,7 @@ function editarIP(x) {
   document.getElementById('ip-prazo').value = x.data_prazo;
   document.getElementById('ip-status').value = x.status;
   if (document.getElementById('ip-responsavel')) document.getElementById('ip-responsavel').value = x.responsavel || "";
+  if (document.getElementById('ip-processo')) document.getElementById('ip-processo').value = x.numero_processo || "";
 }
 
 function limparFormIP() {
@@ -559,6 +651,7 @@ function limparFormIP() {
   document.getElementById('ip-prazo-tipo').value = "Comum: Réu Solto (30 dias)";
   document.getElementById('ip-inicio').value = hojeISO;
   if (document.getElementById('ip-responsavel')) document.getElementById('ip-responsavel').value = "";
+  if (document.getElementById('ip-processo')) document.getElementById('ip-processo').value = "";
   calcularPrazoAuto();
 }
 
@@ -604,7 +697,8 @@ function renderizarIPs() {
     if (fResp && fResp !== '__sem_carga__' && r.toLowerCase() !== fResp.toLowerCase()) return false;
     if (fStatus && ip.status !== fStatus) return false;
     if (fTexto) {
-      var blob = [ip.numero_ip, ip.indiciado, ip.natureza, ip.responsavel, ip.status].join(' ').toLowerCase();
+      var procsDoIp = obterProcessosDoIP(ip);
+      var blob = [ip.numero_ip, ip.numero_processo || '', procsDoIp.map(function(x){return x.numero_processo;}).join(' '), ip.indiciado, ip.natureza, ip.responsavel, ip.status].join(' ').toLowerCase();
       if (blob.indexOf(fTexto) === -1) return false;
     }
     return true;
@@ -627,8 +721,18 @@ function renderizarIPs() {
     var respBadge = ip.responsavel
       ? '<span class="badge-prazo" style="background:#e0f2fe; color:#0369a1;">👮 ' + ip.responsavel.replace(/</g,'&lt;') + '</span>'
       : '<span class="badge-prazo" style="background:#f1f5f9; color:#64748b;">Sem carga</span>';
+    var procsVinc = obterProcessosDoIP(ip);
+    var htmlProcsIp = procsVinc.length
+      ? procsVinc.map(function(p) {
+          var badgeIni = p.ehInicial ? ' <span style="background:#fef3c7;color:#92400e;padding:1px 4px;border-radius:3px;font-size:10px;font-weight:700;">★ Inicial</span>' : '';
+          var tipoEsc = String(p.tipo || '').replace(/</g, '&lt;');
+          var numEsc = String(p.numero_processo || '').replace(/</g, '&lt;');
+          return '<div style="margin-bottom:2px; font-size:11.5px;"><strong>' + numEsc + '</strong>' + badgeIni + (tipoEsc ? '<br><span style="color:#475569;font-size:10.5px;">' + tipoEsc + '</span>' : '') + '</div>';
+        }).join('')
+      : '<span style="color:#94a3b8; font-size:11px;">Sem processo</span>';
     var tr = document.createElement('tr');
     criarCelula(tr, ip.numero_ip, true);
+    criarCelula(tr, htmlProcsIp, false);
     criarCelula(tr, formatarDataSimples(ip.data_instauracao), false);
     criarCelula(tr, ip.indiciado, false);
     criarCelula(tr, ip.natureza, false);
@@ -1110,6 +1214,11 @@ function criarBotoesAcaoIP(tr, ip) {
   bCarga.innerText = '👮 Carga';
   bCarga.title = 'Definir ou transferir policial responsável por este IP';
   bCarga.onclick = function() { abrirModalMudarCarga(ip); };
+  var bProcs = document.createElement('button');
+  bProcs.type = 'button'; bProcs.className = 'btn-mini'; bProcs.style.background = '#1d4ed8';
+  bProcs.innerText = '🔗 Processos';
+  bProcs.title = 'Vincular ou gerenciar processos judiciais (eProc / Cautelares / Denúncia) deste IP';
+  bProcs.onclick = function() { abrirModalVincularProcessosIP(ip); };
   var bDil = document.createElement('button');
   bDil.type = 'button'; bDil.className = 'btn-mini'; bDil.style.background = '#7c3aed';
   bDil.innerText = '⚖️ Dilação';
@@ -1121,7 +1230,7 @@ function criarBotoesAcaoIP(tr, ip) {
   var b2 = document.createElement('button');
   b2.type = 'button'; b2.className = 'btn-mini'; b2.style.background = '#dc2626'; b2.innerText = 'Excluir';
   b2.onclick = function() { excluirItem('inqueritos', ip.id); };
-  td.appendChild(bCarga); td.appendChild(bDil); td.appendChild(b1); td.appendChild(b2);
+  td.appendChild(bCarga); td.appendChild(bProcs); td.appendChild(bDil); td.appendChild(b1); td.appendChild(b2);
   tr.appendChild(td);
 }
 
@@ -1133,13 +1242,21 @@ function criarBotoesAcaoCaut(tr, c) {
   bCapa.innerText = '📋 Capa MBA';
   bCapa.title = 'Abrir Gerador de Capa de Operação com os dados desta cautelar';
   bCapa.onclick = function() { abrirCapaOperacaoDeCautelar(c); };
+  var bVincC = document.createElement('button');
+  bVincC.type = 'button'; bVincC.className = 'btn-mini'; bVincC.style.background = '#0f766e';
+  bVincC.innerText = '🔗 Vincular';
+  bVincC.title = 'Vincular este processo a IP(s) ou processo originário';
+  bVincC.onclick = function() {
+    if (!c.numero_processo) return alert('Informe o Nº do Processo Judicial na cautelar antes de vincular.');
+    abrirModalVincularProcesso({ numero_processo: c.numero_processo, tipo: c.tipo || 'Cautelar', procedimento: c.procedimento || '' });
+  };
   var b1 = document.createElement('button');
   b1.type = 'button'; b1.className = 'btn-mini'; b1.style.background = '#0284c7'; b1.innerText = 'Editar';
   b1.onclick = function() { editarCaut(c); };
   var b2 = document.createElement('button');
   b2.type = 'button'; b2.className = 'btn-mini'; b2.style.background = '#dc2626'; b2.innerText = 'Excluir';
   b2.onclick = function() { excluirItem('cautelares', c.id); };
-  td.appendChild(bCapa); td.appendChild(b1); td.appendChild(b2);
+  td.appendChild(bCapa); td.appendChild(bVincC); td.appendChild(b1); td.appendChild(b2);
   tr.appendChild(td);
 }
 
@@ -1824,6 +1941,525 @@ async function salvarCumprimentoOcorrencia() {
   } catch (err) {
     alert('Erro ao salvar cumprimento: ' + err.message);
   }
+}
+</script>
+
+  <!-- MODAL VINCULAR PROCESSOS AO IP -->
+  <div id="modal-vincular-ip-processos" class="no-print" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.72); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; color:#0f172a; border-radius:10px; max-width:680px; width:100%; padding:18px; max-height:92vh; overflow-y:auto; box-shadow:0 12px 30px rgba(0,0,0,0.35);">
+      <h3 style="margin:0 0 6px 0; color:#1e3a8a;">🔗 Processos Judiciais Vinculados ao IP</h3>
+      <p id="lbl-vinc-ip-info" style="font-size:12.5px; color:#475569; margin:0 0 10px 0;"></p>
+      <input type="hidden" id="vinc-ip-id">
+      <input type="hidden" id="vinc-ip-num">
+
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px; margin-bottom:10px;">
+        <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">📋 Adicionar / Colar Número(s) do eProc (aceita vários de uma vez):</label>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <input type="text" id="vinc-ip-novo-proc" placeholder="Cole aqui nº(s) CNJ (ex: 5000123-45.2026.8.21.0000)" style="flex:1; min-width:220px;">
+          <select id="vinc-ip-novo-tipo" style="width:auto; min-width:165px;">
+            <option value="Processo do IP">Processo do IP</option>
+            <option value="Denúncia / Ação Penal">Denúncia / Ação Penal</option>
+            <option value="MBA (Mandado de Busca)">MBA (Mandado de Busca)</option>
+            <option value="PP (Prisão Preventiva)">PP (Prisão Preventiva)</option>
+            <option value="PT (Prisão Temporária)">PT (Prisão Temporária)</option>
+            <option value="Cautelar (Sigilo / Outros)">Cautelar (Sigilo / Outros)</option>
+            <option value="Incidente / Restituição / Outro">Incidente / Restituição / Outro</option>
+          </select>
+          <button type="button" class="btn btn-azul" onclick="adicionarProcListaModalIP()">➕ Adicionar</button>
+        </div>
+      </div>
+
+      <div id="lista-procs-modal-ip" style="max-height:240px; overflow-y:auto; margin-bottom:12px;"></div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn btn-cinza" onclick="fecharModalPainel('modal-vincular-ip-processos')">Cancelar</button>
+        <button type="button" class="btn btn-verde" onclick="salvarVinculosModalIP()">💾 Salvar Vínculos no IP</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL COPIA E COLA PROCESSOS (EPROC) -->
+  <div id="modal-copia-cola-processos" class="no-print" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.72); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; color:#0f172a; border-radius:10px; max-width:720px; width:100%; padding:18px; max-height:92vh; overflow-y:auto; box-shadow:0 12px 30px rgba(0,0,0,0.35);">
+      <h3 style="margin:0 0 6px 0; color:#1e3a8a;">📋 Lançar Processos por Copia e Cola (eProc)</h3>
+      <p style="font-size:12px; color:#475569; margin:0 0 10px 0;">
+        Cole qualquer texto ou listagem copiada do eProc abaixo. O Painel identifica automaticamente todos os números de processo (inclusive de 20 dígitos sem pontuação), vincula ao IP e permite definir um processo originário.
+      </p>
+      <textarea id="txt-copia-cola-procs" rows="5" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; margin-bottom:10px;" placeholder="Cole aqui o texto do eProc contendo um ou vários números de processos..."></textarea>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:8px; background:#f8fafc; border:1px solid #cbd5e1; padding:10px; border-radius:8px; margin-bottom:10px;">
+        <div>
+          <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:3px;">Tipo Padrão:</label>
+          <select id="cc-proc-tipo">
+            <option value="Processo do IP">Processo do IP (Principal)</option>
+            <option value="Denúncia / Ação Penal">Denúncia / Ação Penal</option>
+            <option value="MBA (Mandado de Busca)">MBA (Mandado de Busca)</option>
+            <option value="PP (Prisão Preventiva)">PP (Prisão Preventiva)</option>
+            <option value="PT (Prisão Temporária)">PT (Prisão Temporária)</option>
+            <option value="Cautelar (Sigilo / Outros)">Cautelar (Sigilo / Outros)</option>
+            <option value="Incidente / Restituição / Outro">Incidente / Restituição / Outro</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:3px;">Vincular ao IP (Opcional):</label>
+          <input type="text" id="cc-proc-ip" list="dl-ips-painel" placeholder="Ex: 145/2026">
+        </div>
+        <div>
+          <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:3px;">Processo Originário (Opcional):</label>
+          <input type="text" id="cc-proc-orig" list="dl-processos-painel" placeholder="Ex: MBA ou PP originário">
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-azul" onclick="extrairCopiaColaProcessos()">⚡ Extrair Números do Texto</button>
+        <span id="lbl-cc-qtd" style="font-size:12px; font-weight:700; color:#1e3a8a; align-self:center;"></span>
+      </div>
+      <div id="lista-cc-preview" style="max-height:200px; overflow-y:auto; margin-bottom:12px;"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn btn-cinza" onclick="fecharModalPainel('modal-copia-cola-processos')">Cancelar</button>
+        <button type="button" class="btn btn-verde" onclick="confirmarLoteProcessos()">💾 Salvar Processos Extraídos</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL VINCULAR PROCESSO <-> IP / PROCESSO ORIGINARIO -->
+  <div id="modal-vincular-processo" class="no-print" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.72); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; color:#0f172a; border-radius:10px; max-width:580px; width:100%; padding:18px; max-height:92vh; overflow-y:auto; box-shadow:0 12px 30px rgba(0,0,0,0.35);">
+      <h3 style="margin:0 0 6px 0; color:#0f766e;">🔗 Vincular Processo a IP(s) e Outros Processos</h3>
+      <p id="lbl-vp-info" style="font-size:12.5px; color:#475569; margin:0 0 10px 0;"></p>
+      <input type="hidden" id="vp-id">
+      <input type="hidden" id="vp-numero">
+      <div style="display:grid; gap:10px; margin-bottom:12px;">
+        <div>
+          <label style="font-size:12px; font-weight:700; display:block; margin-bottom:3px;">Tipo do Processo:</label>
+          <select id="vp-tipo">
+            <option value="Processo do IP">Processo do IP (Principal)</option>
+            <option value="Denúncia / Ação Penal">Denúncia / Ação Penal</option>
+            <option value="MBA (Mandado de Busca)">MBA (Mandado de Busca)</option>
+            <option value="PP (Prisão Preventiva)">PP (Prisão Preventiva)</option>
+            <option value="PT (Prisão Temporária)">PT (Prisão Temporária)</option>
+            <option value="Cautelar (Sigilo / Outros)">Cautelar (Sigilo / Outros)</option>
+            <option value="Incidente / Restituição / Outro">Incidente / Restituição / Outro</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:12px; font-weight:700; display:block; margin-bottom:3px;">IPs Vinculados (separados por vírgula):</label>
+          <input type="text" id="vp-ips" list="dl-ips-painel" placeholder="Ex: 145/2026, 150/2026">
+        </div>
+        <div>
+          <label style="font-size:12px; font-weight:700; display:block; margin-bottom:3px;">Processo Originário (ex: MBA/PP que deu origem):</label>
+          <input type="text" id="vp-originario" list="dl-processos-painel" placeholder="Nº do processo originário">
+        </div>
+        <div>
+          <label style="font-size:12px; font-weight:700; display:block; margin-bottom:3px;">Outros Processos Vinculados (separados por vírgula):</label>
+          <input type="text" id="vp-outros" placeholder="Ex: 5000222-11.2026.8.21.0000, 5000333-44.2026.8.21.0000">
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn btn-cinza" onclick="fecharModalPainel('modal-vincular-processo')">Cancelar</button>
+        <button type="button" class="btn btn-verde" onclick="salvarModalVincularProcesso()">💾 Salvar Vínculos</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+function normalizarIpPainel(s) {
+  var txt = String(s || '').trim();
+  var m = txt.match(/(\d+\s*\/\s*20\d{2}|\d+\s*\/\s*\d{2})/);
+  if (m) return m[1].replace(/\s+/g, '');
+  return txt.replace(/^(?:IP|Inqu[eé]rito(?:\s+Policial)?)\s*(?:n[º°o.]*)?\s*/i, '').trim();
+}
+
+function parseListaJsonPainel(val) {
+  if (Array.isArray(val)) return val.map(function(x){return String(x||'').trim();}).filter(Boolean);
+  try {
+    var arr = JSON.parse(val || '[]');
+    if (Array.isArray(arr)) return arr.map(function(x){return String(x||'').trim();}).filter(Boolean);
+  } catch (e) {}
+  return [];
+}
+
+function formatarNumeroCNJPainel(raw) {
+  var d = String(raw || '').replace(/\D/g, '');
+  if (d.length === 20) {
+    return d.slice(0,7) + '-' + d.slice(7,9) + '.' + d.slice(9,13) + '.' + d.slice(13,14) + '.' + d.slice(14,16) + '.' + d.slice(16,20);
+  }
+  return String(raw || '').trim();
+}
+
+function extrairNumerosCnjTexto(txt) {
+  var s = String(txt || '');
+  var encontrados = [];
+  var visto = new Set();
+  var reFmt = /\b\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}\b/g;
+  var m;
+  while ((m = reFmt.exec(s)) !== null) {
+    if (!visto.has(m[0])) { visto.add(m[0]); encontrados.push(m[0]); }
+  }
+  var re20 = /\b\d{20}\b/g;
+  while ((m = re20.exec(s)) !== null) {
+    var fmt = formatarNumeroCNJPainel(m[0]);
+    if (!visto.has(fmt)) { visto.add(fmt); encontrados.push(fmt); }
+  }
+  return encontrados;
+}
+
+function obterProcessosDoIP(ip) {
+  var numNorm = normalizarIpPainel(ip && ip.numero_ip);
+  var procIni = String((ip && ip.numero_processo) || '').trim();
+  var mapa = new Map();
+  if (procIni) {
+    mapa.set(procIni, { numero_processo: procIni, tipo: 'Processo do IP', ehInicial: true });
+  }
+  (dadosGlobais.processos || []).forEach(function(p) {
+    var np = String(p.numero_processo || '').trim();
+    if (!np) return;
+    var ipsVinc = parseListaJsonPainel(p.ips_vinculados);
+    if (p.procedimento) ipsVinc.push(p.procedimento);
+    var bate = numNorm && ipsVinc.some(function(x){ return normalizarIpPainel(x).toLowerCase() === numNorm.toLowerCase(); });
+    if (bate) {
+      if (mapa.has(np)) {
+        mapa.get(np).tipo = p.tipo || mapa.get(np).tipo;
+        mapa.get(np).processo_originario = p.processo_originario || '';
+      } else {
+        mapa.set(np, { numero_processo: np, tipo: p.tipo || 'Processo do IP', processo_originario: p.processo_originario || '', ehInicial: (procIni && np === procIni) });
+      }
+    }
+  });
+  (dadosGlobais.cautelares || []).forEach(function(c) {
+    var np = String(c.numero_processo || '').trim();
+    if (!np || !numNorm) return;
+    if (normalizarIpPainel(c.procedimento).toLowerCase() === numNorm.toLowerCase()) {
+      if (!mapa.has(np)) {
+        mapa.set(np, { numero_processo: np, tipo: c.tipo || 'Cautelar', ehInicial: (procIni && np === procIni) });
+      }
+    }
+  });
+  return Array.from(mapa.values());
+}
+
+function atualizarDatalistsVinculos() {
+  var dlIp = document.getElementById('dl-ips-painel');
+  if (dlIp) {
+    dlIp.innerHTML = '';
+    (dadosGlobais.inqueritos || []).forEach(function(ip) {
+      if (!ip.numero_ip) return;
+      var opt = document.createElement('option');
+      opt.value = ip.numero_ip;
+      opt.label = (ip.indiciado ? ip.indiciado + ' — ' : '') + (ip.natureza || '');
+      dlIp.appendChild(opt);
+    });
+  }
+  var dlProc = document.getElementById('dl-processos-painel');
+  if (dlProc) {
+    dlProc.innerHTML = '';
+    var vistos = new Set();
+    (dadosGlobais.processos || []).forEach(function(p) {
+      if (p.numero_processo && !vistos.has(p.numero_processo)) {
+        vistos.add(p.numero_processo);
+        var o = document.createElement('option');
+        o.value = p.numero_processo;
+        o.label = p.tipo || '';
+        dlProc.appendChild(o);
+      }
+    });
+    (dadosGlobais.cautelares || []).forEach(function(c) {
+      if (c.numero_processo && !vistos.has(c.numero_processo)) {
+        vistos.add(c.numero_processo);
+        var o = document.createElement('option');
+        o.value = c.numero_processo;
+        o.label = c.tipo || 'Cautelar';
+        dlProc.appendChild(o);
+      }
+    });
+  }
+}
+
+function salvarProcesso() {
+  var num = (document.getElementById('proc-numero').value || '').trim();
+  if (!num) return alert('Informe o Número do Processo (eProc).');
+  var ipPrinc = (document.getElementById('proc-ip').value || '').trim();
+  var ipsExtras = (document.getElementById('proc-ips-extras').value || '').split(/[,;\n]+/).map(function(s){return normalizarIpPainel(s);}).filter(Boolean);
+  var ipsAll = [];
+  if (ipPrinc) ipsAll.push(normalizarIpPainel(ipPrinc));
+  ipsExtras.forEach(function(x){ if (ipsAll.indexOf(x) === -1) ipsAll.push(x); });
+  var vincs = (document.getElementById('proc-vinculados').value || '').split(/[,;\n]+/).map(function(s){return s.trim();}).filter(Boolean);
+  var payload = {
+    id: document.getElementById('proc-id').value || null,
+    numero_processo: formatarNumeroCNJPainel(num),
+    tipo: document.getElementById('proc-tipo').value,
+    procedimento: ipPrinc ? normalizarIpPainel(ipPrinc) : (ipsAll[0] || ''),
+    processo_originario: formatarNumeroCNJPainel(document.getElementById('proc-originario').value || ''),
+    processos_vinculados: vincs.map(formatarNumeroCNJPainel),
+    ips_vinculados: ipsAll,
+    observacao: (document.getElementById('proc-obs').value || '').trim()
+  };
+  fetch('/api/processo/salvar', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  }).then(function() {
+    limparFormProcesso();
+    carregarTudo();
+  }).catch(function(e){ alert('Erro ao salvar processo: ' + e.message); });
+}
+
+function editarProcesso(p) {
+  document.getElementById('proc-id').value = p.id || '';
+  document.getElementById('proc-numero').value = p.numero_processo || '';
+  document.getElementById('proc-tipo').value = p.tipo || 'Processo do IP';
+  var ips = parseListaJsonPainel(p.ips_vinculados);
+  var princ = p.procedimento || ips[0] || '';
+  document.getElementById('proc-ip').value = princ;
+  document.getElementById('proc-ips-extras').value = ips.filter(function(x){ return x !== princ; }).join(', ');
+  document.getElementById('proc-originario').value = p.processo_originario || '';
+  document.getElementById('proc-vinculados').value = parseListaJsonPainel(p.processos_vinculados).join(', ');
+  document.getElementById('proc-obs').value = p.observacao || '';
+}
+
+function limparFormProcesso() {
+  document.getElementById('proc-id').value = '';
+  document.getElementById('proc-numero').value = '';
+  document.getElementById('proc-tipo').value = 'Processo do IP';
+  document.getElementById('proc-ip').value = '';
+  document.getElementById('proc-ips-extras').value = '';
+  document.getElementById('proc-originario').value = '';
+  document.getElementById('proc-vinculados').value = '';
+  document.getElementById('proc-obs').value = '';
+}
+
+function renderizarProcessos() {
+  var tb = document.getElementById('tb-processos');
+  if (!tb) return;
+  tb.innerHTML = '';
+  var fTipo = (document.getElementById('filtro-proc-tipo') && document.getElementById('filtro-proc-tipo').value) || '';
+  var fTxt = ((document.getElementById('filtro-proc-texto') && document.getElementById('filtro-proc-texto').value) || '').trim().toLowerCase();
+
+  var lista = (dadosGlobais.processos || []).filter(function(p) {
+    if (fTipo && String(p.tipo || '').indexOf(fTipo) === -1) return false;
+    if (fTxt) {
+      var blob = [p.numero_processo, p.tipo, p.procedimento, p.ips_vinculados, p.processo_originario, p.processos_vinculados, p.observacao].join(' ').toLowerCase();
+      if (blob.indexOf(fTxt) === -1) return false;
+    }
+    return true;
+  });
+
+  lista.forEach(function(p) {
+    var ips = parseListaJsonPainel(p.ips_vinculados);
+    if (p.procedimento && ips.indexOf(p.procedimento) === -1) ips.unshift(p.procedimento);
+    var ipsHtml = ips.length
+      ? ips.map(function(x){ return '<span class="badge-prazo" style="background:#dbeafe;color:#1e40af;margin:1px 2px;">IP ' + String(x).replace(/</g,'&lt;') + '</span>'; }).join(' ')
+      : '<span style="color:#94a3b8;font-size:11px;">Sem IP</span>';
+
+    var vincs = parseListaJsonPainel(p.processos_vinculados);
+    var relParts = [];
+    if (p.processo_originario) relParts.push('<div><span style="background:#fef3c7;color:#92400e;padding:1px 5px;border-radius:3px;font-size:10.5px;font-weight:700;">Originário:</span> ' + String(p.processo_originario).replace(/</g,'&lt;') + '</div>');
+    var outrosV = vincs.filter(function(v){ return v !== p.processo_originario; });
+    if (outrosV.length) relParts.push('<div style="font-size:11px;color:#334155;">🔗 ' + outrosV.map(function(v){return String(v).replace(/</g,'&lt;');}).join('<br>🔗 ') + '</div>');
+    var relHtml = relParts.length ? relParts.join('') : '<span style="color:#94a3b8;font-size:11px;">-</span>';
+
+    var tr = document.createElement('tr');
+    criarCelula(tr, p.numero_processo || '-', true);
+    criarCelula(tr, p.tipo || '-', false);
+    criarCelula(tr, ipsHtml, false);
+    criarCelula(tr, relHtml, false);
+    criarCelula(tr, p.observacao || '', false);
+
+    var td = document.createElement('td');
+    td.className = 'col-acao';
+    var bV = document.createElement('button');
+    bV.type = 'button'; bV.className = 'btn-mini'; bV.style.background = '#0f766e'; bV.innerText = '🔗 Vincular';
+    bV.onclick = function() { abrirModalVincularProcesso(p); };
+    var bE = document.createElement('button');
+    bE.type = 'button'; bE.className = 'btn-mini'; bE.style.background = '#0284c7'; bE.innerText = 'Editar';
+    bE.onclick = function() { editarProcesso(p); };
+    var bD = document.createElement('button');
+    bD.type = 'button'; bD.className = 'btn-mini'; bD.style.background = '#dc2626'; bD.innerText = 'Excluir';
+    bD.onclick = function() { excluirItem('processos', p.id); };
+    td.appendChild(bV); td.appendChild(bE); td.appendChild(bD);
+    tr.appendChild(td);
+    tb.appendChild(tr);
+  });
+
+  var lbl = document.getElementById('lbl-resumo-filtro-proc');
+  if (lbl) lbl.textContent = lista.length + ' processo(s) cadastrado(s)';
+}
+
+var _modalProcsIpLista = [];
+function abrirModalVincularProcessosIP(ip) {
+  document.getElementById('vinc-ip-id').value = ip.id || '';
+  document.getElementById('vinc-ip-num').value = ip.numero_ip || '';
+  document.getElementById('lbl-vinc-ip-info').textContent = 'IP nº ' + (ip.numero_ip || '-') + (ip.indiciado ? ' • Investigado: ' + ip.indiciado : '');
+  document.getElementById('vinc-ip-novo-proc').value = '';
+  _modalProcsIpLista = obterProcessosDoIP(ip).map(function(x){
+    return { numero_processo: x.numero_processo, tipo: x.tipo || 'Processo do IP', ehInicial: !!x.ehInicial };
+  });
+  if (_modalProcsIpLista.length && !_modalProcsIpLista.some(function(x){ return x.ehInicial; })) {
+    _modalProcsIpLista[0].ehInicial = true;
+  }
+  renderizarListaModalIP();
+  document.getElementById('modal-vincular-ip-processos').style.display = 'flex';
+}
+
+function adicionarProcListaModalIP() {
+  var raw = (document.getElementById('vinc-ip-novo-proc').value || '').trim();
+  var tipo = document.getElementById('vinc-ip-novo-tipo').value || 'Processo do IP';
+  if (!raw) return;
+  var extraidos = extrairNumerosCnjTexto(raw);
+  var itens = extraidos.length ? extraidos : raw.split(/[,;\n]+/).map(function(s){return formatarNumeroCNJPainel(s);}).filter(Boolean);
+  itens.forEach(function(np) {
+    if (!_modalProcsIpLista.some(function(x){ return x.numero_processo === np; })) {
+      _modalProcsIpLista.push({ numero_processo: np, tipo: tipo, ehInicial: (_modalProcsIpLista.length === 0) });
+    }
+  });
+  document.getElementById('vinc-ip-novo-proc').value = '';
+  renderizarListaModalIP();
+}
+
+function renderizarListaModalIP() {
+  var box = document.getElementById('lista-procs-modal-ip');
+  if (!_modalProcsIpLista.length) {
+    box.innerHTML = '<div style="font-size:12px;color:#64748b;padding:8px;border:1px dashed #cbd5e1;border-radius:6px;">Nenhum processo vinculado a este IP ainda.</div>';
+    return;
+  }
+  box.innerHTML = _modalProcsIpLista.map(function(p, idx) {
+    var npEsc = String(p.numero_processo).replace(/</g,'&lt;');
+    var tpEsc = String(p.tipo || 'Processo do IP').replace(/</g,'&lt;');
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:5px;background:' + (p.ehInicial ? '#fffbeb' : '#fff') + ';">' +
+      '<div><strong>' + npEsc + '</strong> <span style="font-size:11px;color:#475569;">(' + tpEsc + ')</span>' + (p.ehInicial ? ' <span style="background:#fef3c7;color:#92400e;padding:1px 5px;border-radius:4px;font-size:10.5px;font-weight:700;">★ Inicial</span>' : '') + '</div>' +
+      '<div style="display:flex;gap:5px;">' +
+        (!p.ehInicial ? '<button type="button" class="btn-mini" style="background:#b45309;" onclick="definirInicialModalIP(' + idx + ')">★ Inicial</button>' : '') +
+        '<button type="button" class="btn-mini" style="background:#dc2626;" onclick="removerProcModalIP(' + idx + ')">Remover</button>' +
+      '</div></div>';
+  }).join('');
+}
+
+function definirInicialModalIP(idx) {
+  _modalProcsIpLista.forEach(function(p, i){ p.ehInicial = (i === idx); });
+  renderizarListaModalIP();
+}
+
+function removerProcModalIP(idx) {
+  _modalProcsIpLista.splice(idx, 1);
+  if (_modalProcsIpLista.length && !_modalProcsIpLista.some(function(x){ return x.ehInicial; })) {
+    _modalProcsIpLista[0].ehInicial = true;
+  }
+  renderizarListaModalIP();
+}
+
+function salvarVinculosModalIP() {
+  var iniObj = _modalProcsIpLista.find(function(x){ return x.ehInicial; }) || _modalProcsIpLista[0];
+  var payload = {
+    ip_id: document.getElementById('vinc-ip-id').value || null,
+    numero_ip: document.getElementById('vinc-ip-num').value || '',
+    numero_processo_inicial: iniObj ? iniObj.numero_processo : '',
+    processos: _modalProcsIpLista,
+    remover_nao_listados: true
+  };
+  fetch('/api/ip/vincular-processos', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  }).then(function() {
+    fecharModalPainel('modal-vincular-ip-processos');
+    carregarTudo();
+  }).catch(function(e){ alert('Erro ao salvar vínculos: ' + e.message); });
+}
+
+var _ccListaExtraida = [];
+function abrirModalCopiaColaProcessos() {
+  atualizarDatalistsVinculos();
+  document.getElementById('txt-copia-cola-procs').value = '';
+  document.getElementById('cc-proc-ip').value = '';
+  document.getElementById('cc-proc-orig').value = '';
+  document.getElementById('lbl-cc-qtd').textContent = '';
+  document.getElementById('lista-cc-preview').innerHTML = '';
+  _ccListaExtraida = [];
+  document.getElementById('modal-copia-cola-processos').style.display = 'flex';
+}
+
+function extrairCopiaColaProcessos() {
+  var txt = document.getElementById('txt-copia-cola-procs').value || '';
+  var tipoPadrao = document.getElementById('cc-proc-tipo').value || 'Processo do IP';
+  var nums = extrairNumerosCnjTexto(txt);
+  _ccListaExtraida = nums.map(function(n){ return { numero_processo: n, tipo: tipoPadrao }; });
+  document.getElementById('lbl-cc-qtd').textContent = nums.length ? (nums.length + ' processo(s) identificado(s)') : 'Nenhum número CNJ encontrado no texto.';
+  var box = document.getElementById('lista-cc-preview');
+  if (!nums.length) {
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = _ccListaExtraida.map(function(it, i) {
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:4px;background:#f8fafc;">' +
+      '<strong>' + it.numero_processo + '</strong>' +
+      '<select onchange="_ccListaExtraida[' + i + '].tipo=this.value" style="width:auto;padding:4px 6px;font-size:11.5px;">' +
+        ['Processo do IP','Denúncia / Ação Penal','MBA (Mandado de Busca)','PP (Prisão Preventiva)','PT (Prisão Temporária)','Cautelar (Sigilo / Outros)','Incidente / Restituição / Outro'].map(function(t){
+          return '<option value="' + t + '"' + (t === it.tipo ? ' selected' : '') + '>' + t + '</option>';
+        }).join('') +
+      '</select></div>';
+  }).join('');
+}
+
+function confirmarLoteProcessos() {
+  if (!_ccListaExtraida.length) extrairCopiaColaProcessos();
+  if (!_ccListaExtraida.length) return alert('Cole um texto contendo pelo menos um número de processo (CNJ).');
+  var ipV = normalizarIpPainel(document.getElementById('cc-proc-ip').value || '');
+  var origV = formatarNumeroCNJPainel(document.getElementById('cc-proc-orig').value || '');
+  var itens = _ccListaExtraida.map(function(it) {
+    return {
+      numero_processo: it.numero_processo,
+      tipo: it.tipo,
+      procedimento: ipV,
+      ips_vinculados: ipV ? [ipV] : [],
+      processo_originario: origV
+    };
+  });
+  fetch('/api/processo/lote', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ itens: itens })
+  }).then(function(r){ return r.json(); }).then(function(res) {
+    fecharModalPainel('modal-copia-cola-processos');
+    carregarTudo();
+    alert('Processos salvos com sucesso! Inseridos: ' + (res.inseridos || 0) + ' • Atualizados: ' + (res.atualizados || 0));
+  }).catch(function(e){ alert('Erro ao salvar lote: ' + e.message); });
+}
+
+function abrirModalVincularProcesso(p) {
+  atualizarDatalistsVinculos();
+  var existente = (dadosGlobais.processos || []).find(function(x){ return x.numero_processo === p.numero_processo; }) || p;
+  document.getElementById('vp-id').value = existente.id || '';
+  document.getElementById('vp-numero').value = existente.numero_processo || '';
+  document.getElementById('lbl-vp-info').textContent = 'Processo: ' + (existente.numero_processo || '-');
+  document.getElementById('vp-tipo').value = existente.tipo || p.tipo || 'Processo do IP';
+  var ips = parseListaJsonPainel(existente.ips_vinculados);
+  if (existente.procedimento && ips.indexOf(existente.procedimento) === -1) ips.unshift(existente.procedimento);
+  document.getElementById('vp-ips').value = ips.join(', ');
+  document.getElementById('vp-originario').value = existente.processo_originario || '';
+  document.getElementById('vp-outros').value = parseListaJsonPainel(existente.processos_vinculados).join(', ');
+  document.getElementById('modal-vincular-processo').style.display = 'flex';
+}
+
+function salvarModalVincularProcesso() {
+  var np = document.getElementById('vp-numero').value;
+  var ips = (document.getElementById('vp-ips').value || '').split(/[,;\n]+/).map(function(s){return normalizarIpPainel(s);}).filter(Boolean);
+  var outros = (document.getElementById('vp-outros').value || '').split(/[,;\n]+/).map(function(s){return formatarNumeroCNJPainel(s);}).filter(Boolean);
+  var orig = formatarNumeroCNJPainel(document.getElementById('vp-originario').value || '');
+  var payload = {
+    id: document.getElementById('vp-id').value || null,
+    numero_processo: np,
+    tipo: document.getElementById('vp-tipo').value,
+    procedimento: ips[0] || '',
+    ips_vinculados: ips,
+    processo_originario: orig,
+    processos_vinculados: outros
+  };
+  fetch('/api/processo/salvar', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  }).then(function() {
+    fecharModalPainel('modal-vincular-processo');
+    carregarTudo();
+  }).catch(function(e){ alert('Erro ao vincular processo: ' + e.message); });
 }
 </script>
 </body>

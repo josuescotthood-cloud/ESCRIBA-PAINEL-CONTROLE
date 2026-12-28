@@ -274,12 +274,26 @@ def init_db():
         data_inicio TEXT,
         data_prazo TEXT,
         status TEXT,
-        responsavel TEXT DEFAULT ''
+        responsavel TEXT DEFAULT '',
+        numero_processo TEXT DEFAULT ''
     )""")
     c.execute("PRAGMA table_info(inqueritos)")
     cols_ip = [r[1] for r in c.fetchall()]
     if "responsavel" not in cols_ip:
         c.execute("ALTER TABLE inqueritos ADD COLUMN responsavel TEXT DEFAULT ''")
+    if "numero_processo" not in cols_ip:
+        c.execute("ALTER TABLE inqueritos ADD COLUMN numero_processo TEXT DEFAULT ''")
+    c.execute("""CREATE TABLE IF NOT EXISTS processos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        numero_processo TEXT,
+        tipo TEXT,
+        procedimento TEXT,
+        processo_originario TEXT DEFAULT '',
+        processos_vinculados TEXT DEFAULT '[]',
+        ips_vinculados TEXT DEFAULT '[]',
+        observacao TEXT DEFAULT '',
+        data_registro TEXT DEFAULT ''
+    )""")
     c.execute("""CREATE TABLE IF NOT EXISTS cautelares (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         data_registro TEXT,
@@ -305,6 +319,112 @@ def init_db():
     )""")
     conn.commit()
     conn.close()
+
+
+
+def _norm_num_ip(s):
+    txt = str(s or "").strip()
+    m = re.search(r"(\d+\s*/\s*20\d{2}|\d+\s*/\s*\d{2})", txt)
+    if m:
+        return re.sub(r"\s+", "", m.group(1))
+    return re.sub(r"^(?:IP|Inqu[eé]rito(?:\s+Policial)?)\s*(?:n[º°o.]*)?\s*", "", txt, flags=re.I).strip()
+
+
+def _parse_json_lista(val):
+    if isinstance(val, list):
+        return [str(x).strip() for x in val if str(x).strip()]
+    try:
+        arr = json.loads(val or "[]")
+        if isinstance(arr, list):
+            return [str(x).strip() for x in arr if str(x).strip()]
+    except Exception:
+        pass
+    return []
+
+
+def _adicionar_unico(lista, item):
+    it = str(item or "").strip()
+    if not it:
+        return lista
+    if not any(x.lower() == it.lower() for x in lista):
+        lista.append(it)
+    return lista
+
+
+def _buscar_ip_row(c, num_ip):
+    alvo = _norm_num_ip(num_ip)
+    if not alvo:
+        return None
+    c.execute("SELECT id, numero_ip, numero_processo FROM inqueritos")
+    for r in c.fetchall():
+        if _norm_num_ip(r[1]) == alvo:
+            return r
+    return None
+
+
+def _garantir_processo_vinculado(c, num_proc, tipo="Processo do IP", num_ip="", proc_orig="", procs_vinc=None, obs=""):
+    np = str(num_proc or "").strip()
+    if not np:
+        return None
+    c.execute("SELECT id, tipo, procedimento, processo_originario, processos_vinculados, ips_vinculados, observacao FROM processos WHERE numero_processo = ?", (np,))
+    row = c.fetchone()
+    if not row:
+        ips_list = _adicionar_unico([], _norm_num_ip(num_ip) if num_ip else "")
+        pv_list = []
+        for pv in (procs_vinc or []):
+            pv_list = _adicionar_unico(pv_list, pv)
+        if proc_orig and proc_orig != np:
+            pv_list = _adicionar_unico(pv_list, proc_orig)
+        c.execute("""INSERT INTO processos
+            (numero_processo, tipo, procedimento, processo_originario, processos_vinculados, ips_vinculados, observacao, data_registro)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (np, tipo or "Processo do IP", _norm_num_ip(num_ip) if num_ip else "",
+             proc_orig or "", json.dumps(pv_list, ensure_ascii=False),
+             json.dumps(ips_list, ensure_ascii=False), obs or "",
+             datetime.now().strftime("%Y-%m-%dT%H:%M")))
+        return c.lastrowid
+    else:
+        pid, tipo_at, proc_at, orig_at, pv_raw, ips_raw, obs_at = row
+        ips_list = _parse_json_lista(ips_raw)
+        if num_ip:
+            ips_list = _adicionar_unico(ips_list, _norm_num_ip(num_ip))
+        pv_list = _parse_json_lista(pv_raw)
+        for pv in (procs_vinc or []):
+            if pv != np:
+                pv_list = _adicionar_unico(pv_list, pv)
+        if proc_orig and proc_orig != np:
+            pv_list = _adicionar_unico(pv_list, proc_orig)
+        novo_orig = orig_at or proc_orig or ""
+        novo_proc_at = proc_at or (_norm_num_ip(num_ip) if num_ip else "")
+        novo_tipo = tipo_at or tipo or "Processo do IP"
+        novo_obs = obs_at or obs or ""
+        c.execute("""UPDATE processos SET tipo=?, procedimento=?, processo_originario=?, processos_vinculados=?, ips_vinculados=?, observacao=? WHERE id=?""",
+            (novo_tipo, novo_proc_at, novo_orig, json.dumps(pv_list, ensure_ascii=False), json.dumps(ips_list, ensure_ascii=False), novo_obs, pid))
+        return pid
+
+
+def _sincronizar_vinculo_ip_inicial(c, num_ip, num_proc):
+    np = str(num_proc or "").strip()
+    if not num_ip or not np:
+        return
+    row = _buscar_ip_row(c, num_ip)
+    if row and not (row[2] or "").strip():
+        c.execute("UPDATE inqueritos SET numero_processo=? WHERE id=?", (np, row[0]))
+
+
+def _sincronizar_vinculos_reciprocos_processo(c, num_proc, lista_outros):
+    np = str(num_proc or "").strip()
+    if not np:
+        return
+    for outro in (lista_outros or []):
+        o = str(outro or "").strip()
+        if not o or o == np:
+            continue
+        c.execute("SELECT id, processos_vinculados FROM processos WHERE numero_processo = ?", (o,))
+        r = c.fetchone()
+        if r:
+            pv = _adicionar_unico(_parse_json_lista(r[1]), np)
+            c.execute("UPDATE processos SET processos_vinculados=? WHERE id=?", (json.dumps(pv, ensure_ascii=False), r[0]))
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -333,6 +453,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             cauts = [dict(r) for r in c.fetchall()]
             c.execute("SELECT * FROM prisoes ORDER BY data_hora DESC, id DESC")
             pris = [dict(r) for r in c.fetchall()]
+            c.execute("SELECT * FROM processos ORDER BY id DESC")
+            procs = [dict(r) for r in c.fetchall()]
             c.execute("SELECT valor FROM config WHERE chave='logo'")
             row_logo = c.fetchone()
             logo = row_logo["valor"] if row_logo else ""
@@ -341,6 +463,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 "inqueritos": ips,
                 "cautelares": cauts,
                 "prisoes": pris,
+                "processos": procs,
                 "logo": logo
             })
         else:
@@ -354,26 +477,30 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         c = conn.cursor()
 
         if rota == "/api/ip/salvar":
+            num_ip_val = (body.get("numero_ip") or "").strip()
+            num_proc_val = (body.get("numero_processo") or "").strip()
             if body.get("id"):
                 c.execute("""UPDATE inqueritos SET
                     numero_ip=?, data_instauracao=?, indiciado=?, natureza=?,
-                    enquadramento_prazo=?, data_inicio=?, data_prazo=?, status=?, responsavel=?
+                    enquadramento_prazo=?, data_inicio=?, data_prazo=?, status=?, responsavel=?, numero_processo=?
                     WHERE id=?""",
-                    (body.get("numero_ip", ""), body.get("data_instauracao", ""),
+                    (num_ip_val, body.get("data_instauracao", ""),
                      body.get("indiciado", ""), body.get("natureza", ""),
                      body.get("enquadramento_prazo", ""), body.get("data_inicio", ""),
                      body.get("data_prazo", ""), body.get("status", "Em Andamento"),
-                     (body.get("responsavel") or "").strip(),
+                     (body.get("responsavel") or "").strip(), num_proc_val,
                      body["id"]))
             else:
                 c.execute("""INSERT INTO inqueritos
-                    (numero_ip, data_instauracao, indiciado, natureza, enquadramento_prazo, data_inicio, data_prazo, status, responsavel)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (body.get("numero_ip", ""), body.get("data_instauracao", ""),
+                    (numero_ip, data_instauracao, indiciado, natureza, enquadramento_prazo, data_inicio, data_prazo, status, responsavel, numero_processo)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (num_ip_val, body.get("data_instauracao", ""),
                      body.get("indiciado", ""), body.get("natureza", ""),
                      body.get("enquadramento_prazo", ""), body.get("data_inicio", ""),
                      body.get("data_prazo", ""), body.get("status", "Em Andamento"),
-                     (body.get("responsavel") or "").strip()))
+                     (body.get("responsavel") or "").strip(), num_proc_val))
+            if num_proc_val:
+                _garantir_processo_vinculado(c, num_proc_val, "Processo do IP", num_ip_val)
 
         elif rota == "/api/ip/mudar-carga":
             ip_id = body.get("id")
@@ -390,23 +517,30 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
 
         elif rota == "/api/cautelar/salvar":
+            proc_caut = (body.get("procedimento") or "").strip()
+            num_proc_caut = (body.get("numero_processo") or "").strip()
+            tipo_caut = (body.get("tipo") or "").strip()
+            obs_caut = (body.get("observacao") or "").strip()
             if body.get("id"):
                 c.execute("""UPDATE cautelares SET
                     data_registro=?, data_peticao=?, procedimento=?, numero_processo=?,
                     tipo=?, status=?, observacao=?
                     WHERE id=?""",
                     (body.get("data_registro", ""), body.get("data_peticao", ""),
-                     body.get("procedimento", ""), body.get("numero_processo", ""),
-                     body.get("tipo", ""), body.get("status", ""),
-                     body.get("observacao", ""), body["id"]))
+                     proc_caut, num_proc_caut,
+                     tipo_caut, body.get("status", ""),
+                     obs_caut, body["id"]))
             else:
                 c.execute("""INSERT INTO cautelares
                     (data_registro, data_peticao, procedimento, numero_processo, tipo, status, observacao)
                     VALUES (?, ?, ?, ?, ?, ?, ?)""",
                     (body.get("data_registro", ""), body.get("data_peticao", ""),
-                     body.get("procedimento", ""), body.get("numero_processo", ""),
-                     body.get("tipo", ""), body.get("status", ""),
-                     body.get("observacao", "")))
+                     proc_caut, num_proc_caut,
+                     tipo_caut, body.get("status", ""),
+                     obs_caut))
+            if num_proc_caut and proc_caut:
+                _sincronizar_vinculo_ip_inicial(c, proc_caut, num_proc_caut)
+                _garantir_processo_vinculado(c, num_proc_caut, tipo_caut or "Cautelar", proc_caut, obs=obs_caut)
 
         elif rota == "/api/prisao/salvar":
             if body.get("id"):
@@ -485,9 +619,109 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self.responder_json({"status": "erro", "erro": str(e), "texto": ""})
             return
 
+        elif rota == "/api/processo/salvar":
+            np = (body.get("numero_processo") or "").strip()
+            tipo_p = (body.get("tipo") or "Processo do IP").strip()
+            proc_p = (body.get("procedimento") or "").strip()
+            orig_p = (body.get("processo_originario") or "").strip()
+            obs_p = (body.get("observacao") or "").strip()
+            dt_p = (body.get("data_registro") or datetime.now().strftime("%Y-%m-%dT%H:%M")).strip()
+            ips_vinc = _parse_json_lista(body.get("ips_vinculados"))
+            if proc_p:
+                ips_vinc = _adicionar_unico(ips_vinc, _norm_num_ip(proc_p))
+            procs_vinc = _parse_json_lista(body.get("processos_vinculados"))
+            if orig_p and orig_p != np:
+                procs_vinc = _adicionar_unico(procs_vinc, orig_p)
+            ips_json = json.dumps(ips_vinc, ensure_ascii=False)
+            pv_json = json.dumps(procs_vinc, ensure_ascii=False)
+            if body.get("id"):
+                c.execute("""UPDATE processos SET
+                    numero_processo=?, tipo=?, procedimento=?, processo_originario=?,
+                    processos_vinculados=?, ips_vinculados=?, observacao=?, data_registro=?
+                    WHERE id=?""",
+                    (np, tipo_p, proc_p or (ips_vinc[0] if ips_vinc else ""), orig_p, pv_json, ips_json, obs_p, dt_p, body["id"]))
+            else:
+                c.execute("SELECT id FROM processos WHERE numero_processo = ?", (np,))
+                ex = c.fetchone()
+                if ex:
+                    c.execute("""UPDATE processos SET
+                        tipo=?, procedimento=?, processo_originario=?,
+                        processos_vinculados=?, ips_vinculados=?, observacao=?, data_registro=?
+                        WHERE id=?""",
+                        (tipo_p, proc_p or (ips_vinc[0] if ips_vinc else ""), orig_p, pv_json, ips_json, obs_p, dt_p, ex[0]))
+                else:
+                    c.execute("""INSERT INTO processos
+                        (numero_processo, tipo, procedimento, processo_originario, processos_vinculados, ips_vinculados, observacao, data_registro)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (np, tipo_p, proc_p or (ips_vinc[0] if ips_vinc else ""), orig_p, pv_json, ips_json, obs_p, dt_p))
+            for ip_v in ips_vinc:
+                _sincronizar_vinculo_ip_inicial(c, ip_v, np)
+            _sincronizar_vinculos_reciprocos_processo(c, np, procs_vinc + ([orig_p] if orig_p else []))
+
+        elif rota == "/api/processo/lote":
+            itens = body.get("itens") or []
+            inseridos = 0
+            atualizados = 0
+            for it in itens:
+                np = (it.get("numero_processo") or "").strip()
+                if not np:
+                    continue
+                tipo_p = (it.get("tipo") or "Processo do IP").strip()
+                proc_p = (it.get("procedimento") or "").strip()
+                orig_p = (it.get("processo_originario") or "").strip()
+                obs_p = (it.get("observacao") or "").strip()
+                ips_vinc = _parse_json_lista(it.get("ips_vinculados"))
+                if proc_p:
+                    ips_vinc = _adicionar_unico(ips_vinc, _norm_num_ip(proc_p))
+                procs_vinc = _parse_json_lista(it.get("processos_vinculados"))
+                c.execute("SELECT id FROM processos WHERE numero_processo = ?", (np,))
+                ja = c.fetchone()
+                _garantir_processo_vinculado(c, np, tipo_p, proc_p or (ips_vinc[0] if ips_vinc else ""), orig_p, procs_vinc, obs_p)
+                for ip_v in ips_vinc:
+                    _garantir_processo_vinculado(c, np, tipo_p, ip_v, orig_p, procs_vinc, obs_p)
+                    _sincronizar_vinculo_ip_inicial(c, ip_v, np)
+                _sincronizar_vinculos_reciprocos_processo(c, np, procs_vinc + ([orig_p] if orig_p else []))
+                if ja:
+                    atualizados += 1
+                else:
+                    inseridos += 1
+            conn.commit()
+            conn.close()
+            self.responder_json({"status": "ok", "inseridos": inseridos, "atualizados": atualizados})
+            return
+
+        elif rota == "/api/ip/vincular-processos":
+            ip_id = body.get("ip_id")
+            num_ip = _norm_num_ip(body.get("numero_ip") or "")
+            proc_ini = (body.get("numero_processo_inicial") or "").strip()
+            lista_p = body.get("processos") or []
+            if ip_id:
+                c.execute("UPDATE inqueritos SET numero_processo=? WHERE id=?", (proc_ini, ip_id))
+            elif num_ip:
+                r_ip = _buscar_ip_row(c, num_ip)
+                if r_ip:
+                    c.execute("UPDATE inqueritos SET numero_processo=? WHERE id=?", (proc_ini, r_ip[0]))
+            if proc_ini and not any((x.get("numero_processo") or "").strip() == proc_ini for x in lista_p):
+                lista_p.insert(0, {"numero_processo": proc_ini, "tipo": "Processo do IP"})
+            for item in lista_p:
+                np = (item.get("numero_processo") or "").strip()
+                tp = (item.get("tipo") or "Processo do IP").strip()
+                orig = (item.get("processo_originario") or "").strip()
+                if np:
+                    _garantir_processo_vinculado(c, np, tp, num_ip, orig)
+            if body.get("remover_nao_listados") and num_ip:
+                ativos_set = set((x.get("numero_processo") or "").strip() for x in lista_p if (x.get("numero_processo") or "").strip())
+                c.execute("SELECT id, numero_processo, ips_vinculados FROM processos")
+                for row in c.fetchall():
+                    pid, pnum, ips_raw = row
+                    ips_at = _parse_json_lista(ips_raw)
+                    if any(x.lower() == num_ip.lower() for x in ips_at) and pnum not in ativos_set:
+                        novos_ips = [x for x in ips_at if x.lower() != num_ip.lower()]
+                        c.execute("UPDATE processos SET ips_vinculados=? WHERE id=?", (json.dumps(novos_ips, ensure_ascii=False), pid))
+
         elif rota == "/api/excluir":
             tabela = body.get("tabela", "")
-            if tabela in ("inqueritos", "cautelares", "prisoes"):
+            if tabela in ("inqueritos", "cautelares", "prisoes", "processos"):
                 c.execute(f"DELETE FROM {tabela} WHERE id=?", (body["id"],))
 
         elif rota == "/api/logo":

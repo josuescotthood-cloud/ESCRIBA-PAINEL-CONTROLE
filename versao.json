@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.17",
+  "versao": "1.0.18",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Leitor PDF ToUnicode por fonte (/Tf) + ObjStm, data por extenso do Termo de Autuacao e fallback estrutural."
+  "notas": "Vinculo bidirecional IP <-> Processo (processo inicial e multiplos processos no IP), nova aba 5. Processos Judiciais com lancamento por Copia e Cola do eProc (IP, Denuncia, MBA, PP e Cautelares) e vinculo entre processo originario e desdobramentos."
 }
