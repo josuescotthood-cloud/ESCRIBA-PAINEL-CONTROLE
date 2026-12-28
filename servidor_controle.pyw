@@ -10,99 +10,202 @@ import base64
 import zlib
 import re
 
+def _parse_cmap_tounicode(dec):
+    cmap = {}
+    if "beginbfchar" not in dec and "beginbfrange" not in dec:
+        return cmap
+    def _dec_hex(h):
+        out = ""
+        for i in range(0, len(h) - 3, 4):
+            out += chr(int(h[i:i+4], 16))
+        if not out and len(h) == 2:
+            out = chr(int(h, 16))
+        return out
+    for mc in re.finditer(r"beginbfchar([\s\S]*?)endbfchar", dec):
+        for mp in re.finditer(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", mc.group(1)):
+            t = _dec_hex(mp.group(2))
+            if t:
+                cmap[mp.group(1).upper()] = t
+    for mr in re.finditer(r"beginbfrange([\s\S]*?)endbfrange", dec):
+        bloco = mr.group(1)
+        for mra in re.finditer(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[([\s\S]*?)\]", bloco):
+            ini = int(mra.group(1), 16)
+            pad_len = len(mra.group(1))
+            itens = re.findall(r"<([0-9A-Fa-f]+)>", mra.group(3))
+            for idx, hx_val in enumerate(itens):
+                t = _dec_hex(hx_val)
+                if t:
+                    cmap[format(ini + idx, f"0{pad_len}X")] = t
+        for mrg in re.finditer(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", bloco):
+            ini = int(mrg.group(1), 16)
+            fim = int(mrg.group(2), 16)
+            dst = int(mrg.group(3), 16)
+            pad_len = len(mrg.group(1))
+            if fim >= ini and (fim - ini) <= 1024:
+                for c in range(ini, fim + 1):
+                    cmap[format(c, f"0{pad_len}X")] = chr(dst)
+                    dst += 1
+    return cmap
+
+def _decompress_pdf_stream(raw_str):
+    stream_bytes = raw_str.encode("latin1", errors="ignore")
+    for cand in (stream_bytes, stream_bytes[:-1] if len(stream_bytes) > 2 else stream_bytes):
+        for wbits in (zlib.MAX_WBITS, -zlib.MAX_WBITS, 47):
+            try:
+                return zlib.decompress(cand, wbits).decode("latin1", errors="ignore")
+            except Exception:
+                pass
+    return raw_str
+
 def _extrair_texto_pdf_bytes(raw_bytes):
     if not raw_bytes:
         return ""
-    partes = []
-    cmap = {}
-    streams_dec = []
     latin = raw_bytes.decode("latin1", errors="ignore")
-    for m in re.finditer(r"stream[ \t]*(?:\r\n|\n|\r)([\s\S]*?)(?:\r\n|\n|\r)?endstream", latin):
-        stream_bytes = m.group(1).encode("latin1", errors="ignore")
-        dec = ""
-        for cand in (stream_bytes, stream_bytes[:-1] if len(stream_bytes) > 2 else stream_bytes):
-            for wbits in (zlib.MAX_WBITS, -zlib.MAX_WBITS, 47):
-                try:
-                    dec = zlib.decompress(cand, wbits).decode("latin1", errors="ignore")
-                    break
-                except Exception:
-                    dec = ""
-            if dec:
-                break
-        if not dec:
-            dec = m.group(1)
-        if "beginbfchar" in dec or "beginbfrange" in dec:
-            def _dec_hex(h):
-                out = ""
-                for i in range(0, len(h) - 3, 4):
-                    out += chr(int(h[i:i+4], 16))
-                if not out and len(h) == 2:
-                    out = chr(int(h, 16))
-                return out
-            for mc in re.finditer(r"beginbfchar([\s\S]*?)endbfchar", dec):
-                for mp in re.finditer(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", mc.group(1)):
-                    t = _dec_hex(mp.group(2))
-                    if t:
-                        cmap[mp.group(1).upper()] = t
-            for mr in re.finditer(r"beginbfrange([\s\S]*?)endbfrange", dec):
-                bloco = mr.group(1)
-                for mra in re.finditer(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[([\s\S]*?)\]", bloco):
-                    ini = int(mra.group(1), 16)
-                    pad_len = len(mra.group(1))
-                    itens = re.findall(r"<([0-9A-Fa-f]+)>", mra.group(3))
-                    for idx, hx_val in enumerate(itens):
-                        t = _dec_hex(hx_val)
-                        if t:
-                            cmap[format(ini + idx, f"0{pad_len}X")] = t
-                for mrg in re.finditer(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", bloco):
-                    ini = int(mrg.group(1), 16)
-                    fim = int(mrg.group(2), 16)
-                    dst = int(mrg.group(3), 16)
-                    pad_len = len(mrg.group(1))
-                    if fim >= ini and (fim - ini) <= 512:
-                        for c in range(ini, fim + 1):
-                            cmap[format(c, f"0{pad_len}X")] = chr(dst)
-                            dst += 1
-        else:
-            streams_dec.append(dec)
+    objs = {}
+    streams_por_obj = {}
+    streams_soltos = []
+    cmaps_por_obj = {}
 
-    for dec in streams_dec:
+    for m in re.finditer(r"(\d+)\s+\d+\s+obj\b([\s\S]*?)endobj", latin):
+        oid = m.group(1)
+        body = m.group(2)
+        objs[oid] = body
+        ms = re.search(r"stream[ \t]*(?:\r\n|\n|\r)([\s\S]*?)(?:\r\n|\n|\r)?endstream", body)
+        if ms:
+            dec = _decompress_pdf_stream(ms.group(1))
+            if "/Type /ObjStm" in body or "/Type/ObjStm" in body:
+                mf = re.search(r"/First\s+(\d+)", body)
+                if mf:
+                    first_off = int(mf.group(1))
+                    hdr = dec[:first_off].strip().split()
+                    data_part = dec[first_off:]
+                    pairs = []
+                    for i in range(0, len(hdr) - 1, 2):
+                        try:
+                            pairs.append((hdr[i], int(hdr[i + 1])))
+                        except Exception:
+                            pass
+                    for i, (sub_id, off) in enumerate(pairs):
+                        end_off = pairs[i + 1][1] if i + 1 < len(pairs) else len(data_part)
+                        if sub_id not in objs:
+                            objs[sub_id] = data_part[off:end_off]
+            elif "beginbfchar" in dec or "beginbfrange" in dec:
+                cm = _parse_cmap_tounicode(dec)
+                if cm:
+                    cmaps_por_obj[oid] = cm
+            else:
+                streams_por_obj[oid] = dec
+
+    if not streams_por_obj:
+        for m in re.finditer(r"stream[ \t]*(?:\r\n|\n|\r)([\s\S]*?)(?:\r\n|\n|\r)?endstream", latin):
+            dec = _decompress_pdf_stream(m.group(1))
+            if "beginbfchar" in dec or "beginbfrange" in dec:
+                cm = _parse_cmap_tounicode(dec)
+                if cm:
+                    cmaps_por_obj[f"anon_{len(cmaps_por_obj)}"] = cm
+            else:
+                streams_soltos.append(dec)
+
+    font_obj_to_cmap = {}
+    for oid, body in objs.items():
+        mtu = re.search(r"/ToUnicode\s+(\d+)\s+\d+\s+R", body)
+        if mtu and mtu.group(1) in cmaps_por_obj:
+            font_obj_to_cmap[oid] = cmaps_por_obj[mtu.group(1)]
+
+    font_name_global = {}
+    for oid, body in objs.items():
+        for mf in re.finditer(r"/Font\s*<<([\s\S]*?)>>", body):
+            for mr in re.finditer(r"/([A-Za-z0-9_.\-]+)\s+(\d+)\s+\d+\s+R", mf.group(1)):
+                fname, foid = mr.group(1), mr.group(2)
+                if foid in font_obj_to_cmap:
+                    font_name_global.setdefault(fname, font_obj_to_cmap[foid])
+
+    content_font_maps = {}
+    for oid, body in objs.items():
+        if "/Type /Page" not in body and "/Type/Page" not in body:
+            continue
+        if "/Type /Pages" in body or "/Type/Pages" in body:
+            continue
+        res_body = body
+        mres = re.search(r"/Resources\s+(\d+)\s+\d+\s+R", body)
+        if mres and mres.group(1) in objs:
+            res_body = objs[mres.group(1)]
+        page_fonts = {}
+        for mf in re.finditer(r"/Font\s*<<([\s\S]*?)>>", res_body):
+            for mr in re.finditer(r"/([A-Za-z0-9_.\-]+)\s+(\d+)\s+\d+\s+R", mf.group(1)):
+                fname, foid = mr.group(1), mr.group(2)
+                if foid in font_obj_to_cmap:
+                    page_fonts[fname] = font_obj_to_cmap[foid]
+        if page_fonts:
+            mc_arr = re.search(r"/Contents\s*\[([\s\S]*?)\]", body)
+            mc_one = re.search(r"/Contents\s+(\d+)\s+\d+\s+R", body)
+            c_ids = re.findall(r"(\d+)\s+\d+\s+R", mc_arr.group(1)) if mc_arr else ([mc_one.group(1)] if mc_one else [])
+            for cid in c_ids:
+                content_font_maps[cid] = page_fonts
+
+    def _dec_tokens_stream(dec, f_map):
+        out_lines = []
         dec_norm = re.sub(r"\b(Td|TD|T\*|Tm)\b", " \n ", dec)
+        active_cmap = None
         for linha in dec_norm.splitlines():
-            pedacos_linha = []
-            for tok in re.finditer(r"\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9A-Fa-f\s]{2,})>", linha):
+            pedacos = []
+            for tok in re.finditer(r"/([A-Za-z0-9_.\-]+)\s+[\d.]+\s+Tf|\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9A-Fa-f\s]{2,})>", linha):
                 if tok.group(1) is not None:
-                    s = tok.group(1)
+                    fname = tok.group(1)
+                    active_cmap = f_map.get(fname) or font_name_global.get(fname)
+                elif tok.group(2) is not None:
+                    s = tok.group(2)
                     s = re.sub(r"\\([0-7]{1,3})", lambda mm: chr(int(mm.group(1), 8)), s)
                     s = re.sub(r"\\([()\\])", r"\1", s)
                     s = s.replace("\\n", " ").replace("\\r", " ").replace("\\t", " ")
-                    pedacos_linha.append(s)
-                elif tok.group(2) is not None:
-                    hx = re.sub(r"\s+", "", tok.group(2)).upper()
+                    if active_cmap and s:
+                        hits = 0
+                        mapped = []
+                        for ch in s:
+                            hx = format(ord(ch) & 0xFF, "02X")
+                            if hx in active_cmap:
+                                mapped.append(active_cmap[hx])
+                                hits += 1
+                            else:
+                                mapped.append(ch)
+                        if hits > 0 and hits >= len(s) * 0.4:
+                            s = "".join(mapped)
+                    pedacos.append(s)
+                elif tok.group(3) is not None:
+                    hx = re.sub(r"\s+", "", tok.group(3)).upper()
                     if len(hx) >= 2 and len(hx) % 2 == 0:
                         try:
-                            if cmap:
+                            if active_cmap:
                                 mapped = ""
                                 hits = 0
-                                step = 4 if (len(hx) % 4 == 0 and hx[:2] not in cmap) else 2
+                                step = 4 if (len(hx) % 4 == 0 and hx[:2] not in active_cmap) else 2
                                 for k in range(0, len(hx) - step + 1, step):
                                     g = hx[k:k+step]
-                                    if g in cmap:
-                                        mapped += cmap[g]
+                                    if g in active_cmap:
+                                        mapped += active_cmap[g]
                                         hits += 1
                                 if hits > 0:
-                                    pedacos_linha.append(mapped)
+                                    pedacos.append(mapped)
                                     continue
                             b = bytes.fromhex(hx)
-                            if len(b) >= 2 and b[0] == 254 and b[1] == 255:
-                                pedacos_linha.append(b[2:].decode("utf-16-be", errors="ignore"))
+                            if b.startswith(b"\xfe\xff"):
+                                pedacos.append(b[2:].decode("utf-16-be", errors="ignore"))
                             else:
-                                pedacos_linha.append(b.decode("latin1", errors="ignore"))
+                                pedacos.append(b.decode("latin1", errors="ignore"))
                         except Exception:
                             pass
-            txt_ln = "".join(pedacos_linha).strip()
+            txt_ln = "".join(pedacos).strip()
             if txt_ln:
-                partes.append(txt_ln)
+                out_lines.append(txt_ln)
+        return out_lines
+
+    partes = []
+    if streams_por_obj:
+        for oid, dec in streams_por_obj.items():
+            partes.extend(_dec_tokens_stream(dec, content_font_maps.get(oid, {})))
+    else:
+        for dec in streams_soltos:
+            partes.extend(_dec_tokens_stream(dec, {}))
     return "\n".join(partes).strip()
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))

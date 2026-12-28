@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.16",
+  "versao": "1.0.17",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "v1.0.16: Leitura robusta de PDF (ToUnicode CMap + octal no servidor), priorizacao absoluta do numero do IP sobre Ocorrencia/BO, Data-Hora-Local e Fato Principal de Registro."
+  "notas": "Leitor PDF ToUnicode por fonte (/Tf) + ObjStm, data por extenso do Termo de Autuacao e fallback estrutural."
 }
