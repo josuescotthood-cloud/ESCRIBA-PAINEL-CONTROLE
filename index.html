@@ -27,6 +27,21 @@ h2 { margin-top: 0; color: #1a365d; border-bottom: 2px solid #1a365d; padding-bo
 .kpi { background: #f8fafc; border: 1px solid #cbd5e1; border-left: 5px solid #1a365d; padding: 12px; border-radius: 6px; }
 .kpi.critico { border-left-color: #dc2626; background: #fef2f2; }
 .kpi.sucesso { border-left-color: #107c41; background: #f0fdf4; }
+.kpi.clickable { cursor: pointer; transition: transform 0.12s, box-shadow 0.12s; }
+.kpi.clickable:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(15,23,42,0.12); }
+.caut-status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.caut-stat-card { background: #fff; border: 1.5px solid #cbd5e1; border-left: 5px solid #64748b; border-radius: 7px; padding: 10px 12px; cursor: pointer; transition: all 0.15s; text-align: left; }
+.caut-stat-card:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(15,23,42,0.1); }
+.caut-stat-card.ativo { border-color: #1e3a8a; box-shadow: 0 0 0 2px rgba(30,58,138,0.2); background: #f8fafc; }
+.caut-stat-card.st-pedido { border-left-color: #d97706; background: #fffbeb; }
+.caut-stat-card.st-deferido { border-left-color: #0284c7; background: #f0f9ff; }
+.caut-stat-card.st-cumprido { border-left-color: #15803d; background: #f0fdf4; }
+.caut-stat-card.st-respondido { border-left-color: #0f766e; background: #f0fdfa; }
+.caut-stat-card.st-indeferido { border-left-color: #dc2626; background: #fef2f2; }
+.caut-stat-card span { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; }
+.caut-stat-card strong { display: block; font-size: 22px; margin-top: 3px; color: #0f172a; }
+.caut-stat-card small { display: block; font-size: 10.5px; color: #64748b; margin-top: 2px; }
+.dash-monit-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px; margin-bottom: 20px; }
 .kpi span { font-size: 11px; text-transform: uppercase; color: #475569; font-weight: bold; }
 .kpi strong { display: block; font-size: 24px; margin-top: 4px; color: #0f172a; }
 .grid-form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: #f1f5f9; padding: 12px; border-radius: 6px; margin-bottom: 15px; }
@@ -73,7 +88,7 @@ tr:nth-child(even) { background: #f8fafc; }
       <div>
         <h1>Polícia Civil - Rio Grande do Sul</h1>
         <p>Delegacia de Polícia — Controle Cartorário, IPs, Cautelares e Estatístico</p>
-        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.19 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
+        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.20 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
       </div>
     </div>
     <div class="ciclo-badge">
@@ -116,10 +131,86 @@ tr:nth-child(even) { background: #f8fafc; }
       </div>
     </div>
     <div class="cards-kpi">
-      <div class="kpi critico"><span>IPs Críticos / Vencidos</span><strong id="kpi-ip-crit">0</strong></div>
-      <div class="kpi"><span>IPs em Andamento</span><strong id="kpi-ip-total">0</strong></div>
-      <div class="kpi sucesso"><span>Prisões na Semana</span><strong id="kpi-pris-sem">0</strong></div>
-      <div class="kpi"><span>Cautelares na Semana</span><strong id="kpi-caut-sem">0</strong></div>
+      <div class="kpi critico clickable" onclick="irAbaComFiltro('ips', 'Em Andamento')" title="Clique para ver os IPs em andamento/críticos"><span>IPs Críticos / Vencidos</span><strong id="kpi-ip-crit">0</strong></div>
+      <div class="kpi clickable" onclick="irAbaComFiltro('ips', '')" title="Clique para abrir a aba de Inquéritos"><span>IPs em Andamento</span><strong id="kpi-ip-total">0</strong></div>
+      <div class="kpi sucesso clickable" onclick="irAbaComFiltro('pris', '')" title="Clique para abrir a aba de Prisões Realizadas"><span>Prisões na Semana</span><strong id="kpi-pris-sem">0</strong></div>
+      <div class="kpi clickable" onclick="irAbaComFiltro('caut', '')" title="Clique para abrir a aba de Cautelares"><span>Cautelares na Semana</span><strong id="kpi-caut-sem">0</strong></div>
+    </div>
+
+    <div class="dash-monit-box no-print">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0; border:none; padding:0; font-size:15px; color:#1e3a8a;">⚖️ Monitoramento de Cautelares por Status (Lembretes &amp; Dias Protocolados)</h2>
+          <small style="color:#475569; font-size:11.5px;">Clique em qualquer status abaixo para filtrar e acompanhar cautelares pendentes de decisão ou cumprimento.</small>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-cinza" id="btn-dash-caut-pendentes" style="padding:5px 10px; font-size:11.5px; background:#b45309;" onclick="filtrarDashCautelares('__pendentes__')">🔔 Pendentes (Pedido + Deferido)</button>
+          <button type="button" class="btn btn-cinza" id="btn-dash-caut-todas" style="padding:5px 10px; font-size:11.5px;" onclick="filtrarDashCautelares('')">📋 Todas</button>
+          <button type="button" class="btn btn-azul" style="padding:5px 10px; font-size:11.5px; background:#1e3a8a;" onclick="irAbaComFiltro('caut', '')">➕ Nova / Aba Cautelares</button>
+        </div>
+      </div>
+
+      <div class="caut-status-grid">
+        <div class="caut-stat-card st-pedido" id="card-caut-Pedido" onclick="filtrarDashCautelares('Pedido')">
+          <span>⏳ Pedidas (Aguard. Decisão)</span>
+          <strong id="kpi-caut-st-pedido">0</strong>
+          <small id="sub-caut-st-pedido">Clique para verificar</small>
+        </div>
+        <div class="caut-stat-card st-deferido" id="card-caut-Deferido" onclick="filtrarDashCautelares('Deferido')">
+          <span>✅ Deferidas (Aguard. Cumpr.)</span>
+          <strong id="kpi-caut-st-deferido">0</strong>
+          <small id="sub-caut-st-deferido">Clique para verificar</small>
+        </div>
+        <div class="caut-stat-card st-cumprido" id="card-caut-Cumprido" onclick="filtrarDashCautelares('Cumprido')">
+          <span>🎯 Cumpridas</span>
+          <strong id="kpi-caut-st-cumprido">0</strong>
+          <small>Total acumulado</small>
+        </div>
+        <div class="caut-stat-card st-respondido" id="card-caut-Respondido" onclick="filtrarDashCautelares('Respondido')">
+          <span>📩 Respondidas</span>
+          <strong id="kpi-caut-st-respondido">0</strong>
+          <small>Sigilos / Ofícios</small>
+        </div>
+        <div class="caut-stat-card st-indeferido" id="card-caut-Indeferido" onclick="filtrarDashCautelares('Indeferido')">
+          <span>❌ Indeferidas</span>
+          <strong id="kpi-caut-st-indeferido">0</strong>
+          <small>Total acumulado</small>
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; flex:1;">
+          <input type="text" id="dash-caut-busca" oninput="renderizarPainelCautelaresDash()" placeholder="🔍 Filtrar cautelar por IP, nº processo, tipo ou alvo..." style="max-width:320px; padding:6px 8px; font-size:12px;">
+          <select id="dash-caut-tipo-filtro" onchange="renderizarPainelCautelaresDash()" style="width:auto; min-width:190px; padding:6px 8px; font-size:12px;">
+            <option value="">Todos os Tipos de Medida</option>
+            <option value="Busca e Apreensão">Busca e Apreensão</option>
+            <option value="Prisão Preventiva">Prisão Preventiva</option>
+            <option value="Prisão Temporária">Prisão Temporária</option>
+            <option value="Quebra de Sigilo Bancário">Quebra de Sigilo Bancário</option>
+            <option value="Sequestro de Valores">Sequestro de Valores</option>
+            <option value="Quebra de Sigilo Telefônico e Telemática">Quebra de Sigilo Telefônico e Telemática</option>
+          </select>
+        </div>
+        <span id="lbl-dash-caut-resumo" style="font-size:12px; font-weight:700; color:#1e3a8a;"></span>
+      </div>
+
+      <div style="max-height:310px; overflow-y:auto; background:#fff; border:1px solid #cbd5e1; border-radius:6px;">
+        <table style="margin-top:0;">
+          <thead>
+            <tr>
+              <th>Petição / Protocolo</th>
+              <th>Dias Protocolada</th>
+              <th>Procedimento (IP/BO)</th>
+              <th>Nº Processo eProc</th>
+              <th>Tipo de Medida</th>
+              <th>Situação Atual</th>
+              <th>Alvo / Observação</th>
+              <th class="col-acao">Ação Rápida</th>
+            </tr>
+          </thead>
+          <tbody id="tb-dash-caut-monit"></tbody>
+        </table>
+      </div>
     </div>
     <h2>Consolidado de Prisões (Ciclo Semanal: Pedidas vs. Cumpridas / Acumulados)</h2>
     <table>
@@ -432,7 +523,7 @@ tr:nth-child(even) { background: #f8fafc; }
   </div>
 
 <footer class="no-print" style="text-align:center; padding:14px 16px 20px; font-size:11.5px; color:#475569; border-top:1px solid #cbd5e1; margin-top:18px; line-height:1.55;">
-    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.19</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
+    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.20</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
     <div style="font-size:10.5px; color:#64748b; margin-top:2px;">© 2026 — Todos os direitos reservados (Lei nº 9.609/1998 e Lei nº 9.610/1998). Uso institucional e pessoal autorizado.</div>
   </footer>
 </div>
@@ -1058,7 +1149,224 @@ function atualizarDashboard() {
   criarCelula(trTotC, String(cTotRes), false).className = 'col-acumulado';
   tbCaut.appendChild(trTotC);
   document.getElementById('kpi-caut-sem').innerText = cTotPedSem;
+  renderizarPainelCautelaresDash();
   desenharGraficos(dadosGraficoPris, dadosGraficoCaut);
+}
+
+var _dashCautFiltroStatus = '__pendentes__';
+
+function irAbaComFiltro(nomeAba, statusIp) {
+  var idxMap = { dash: 0, ips: 1, caut: 2, pris: 3, proc: 4 };
+  var btns = document.querySelectorAll('.aba-btn');
+  var btn = btns[idxMap[nomeAba] || 0];
+  abrirAba(nomeAba, btn);
+  if (nomeAba === 'ips' && typeof statusIp === 'string') {
+    var sel = document.getElementById('filtro-ip-status');
+    if (sel) {
+      sel.value = statusIp;
+      renderizarIPs();
+    }
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function filtrarDashCautelares(status) {
+  _dashCautFiltroStatus = status;
+  renderizarPainelCautelaresDash();
+}
+
+function calcularDiasProtocoloCaut(c) {
+  var ref = (c.data_peticao || '').trim() || (c.data_registro || '').slice(0, 10);
+  if (!ref) return null;
+  var dt = new Date(ref.slice(0, 10) + 'T00:00:00');
+  if (isNaN(dt.getTime())) return null;
+  var hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((hoje - dt) / 86400000));
+}
+
+function renderizarPainelCautelaresDash() {
+  var todas = dadosGlobais.cautelares || [];
+  var stCounts = { Pedido: 0, Deferido: 0, Cumprido: 0, Respondido: 0, Indeferido: 0 };
+  var maxDiasPedido = 0, maxDiasDeferido = 0;
+
+  todas.forEach(function(c) {
+    var st = c.status || 'Pedido';
+    if (stCounts.hasOwnProperty(st)) stCounts[st]++;
+    var d = calcularDiasProtocoloCaut(c);
+    if (d !== null) {
+      if (st === 'Pedido' && d > maxDiasPedido) maxDiasPedido = d;
+      if (st === 'Deferido' && d > maxDiasDeferido) maxDiasDeferido = d;
+    }
+  });
+
+  var setTxt = function(id, val) { var el = document.getElementById(id); if (el) el.textContent = String(val); };
+  setTxt('kpi-caut-st-pedido', stCounts.Pedido);
+  setTxt('kpi-caut-st-deferido', stCounts.Deferido);
+  setTxt('kpi-caut-st-cumprido', stCounts.Cumprido);
+  setTxt('kpi-caut-st-respondido', stCounts.Respondido);
+  setTxt('kpi-caut-st-indeferido', stCounts.Indeferido);
+  setTxt('sub-caut-st-pedido', stCounts.Pedido ? ('Mais antiga: ' + maxDiasPedido + ' dia(s)') : 'Nenhuma pendente');
+  setTxt('sub-caut-st-deferido', stCounts.Deferido ? ('Mais antiga: ' + maxDiasDeferido + ' dia(s)') : 'Nenhuma pendente');
+
+  ['Pedido', 'Deferido', 'Cumprido', 'Respondido', 'Indeferido'].forEach(function(st) {
+    var card = document.getElementById('card-caut-' + st);
+    if (card) card.classList.toggle('ativo', _dashCautFiltroStatus === st);
+  });
+  var bPend = document.getElementById('btn-dash-caut-pendentes');
+  var bTod = document.getElementById('btn-dash-caut-todas');
+  if (bPend) bPend.style.outline = (_dashCautFiltroStatus === '__pendentes__') ? '2px solid #0f172a' : 'none';
+  if (bTod) bTod.style.outline = (_dashCautFiltroStatus === '') ? '2px solid #0f172a' : 'none';
+
+  var busca = ((document.getElementById('dash-caut-busca') && document.getElementById('dash-caut-busca').value) || '').trim().toLowerCase();
+  var tipoF = (document.getElementById('dash-caut-tipo-filtro') && document.getElementById('dash-caut-tipo-filtro').value) || '';
+
+  var filtradas = todas.filter(function(c) {
+    var st = c.status || 'Pedido';
+    if (_dashCautFiltroStatus === '__pendentes__') {
+      if (st !== 'Pedido' && st !== 'Deferido') return false;
+    } else if (_dashCautFiltroStatus) {
+      if (st !== _dashCautFiltroStatus) return false;
+    }
+    if (tipoF && c.tipo !== tipoF) return false;
+    if (busca) {
+      var blob = [c.procedimento, c.numero_processo, c.tipo, c.status, c.observacao].join(' ').toLowerCase();
+      if (blob.indexOf(busca) === -1) return false;
+    }
+    return true;
+  });
+
+  // Ordenar: pendentes primeiro e com mais dias protocoladas no topo
+  filtradas.sort(function(a, b) {
+    var pesoA = (a.status === 'Pedido' || a.status === 'Deferido') ? 0 : 1;
+    var pesoB = (b.status === 'Pedido' || b.status === 'Deferido') ? 0 : 1;
+    if (pesoA !== pesoB) return pesoA - pesoB;
+    var dA = calcularDiasProtocoloCaut(a);
+    var dB = calcularDiasProtocoloCaut(b);
+    return (dB === null ? -1 : dB) - (dA === null ? -1 : dA);
+  });
+
+  var tb = document.getElementById('tb-dash-caut-monit');
+  if (!tb) return;
+  tb.innerHTML = '';
+
+  var lblRes = document.getElementById('lbl-dash-caut-resumo');
+  if (lblRes) {
+    var descFiltro = _dashCautFiltroStatus === '__pendentes__' ? 'Pendentes (Pedido + Deferido)' : (_dashCautFiltroStatus || 'Todas');
+    lblRes.textContent = filtradas.length + ' cautelar(es) • Filtro: ' + descFiltro;
+  }
+
+  if (!filtradas.length) {
+    tb.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#64748b; padding:14px;">Nenhuma medida cautelar encontrada neste filtro.</td></tr>';
+    return;
+  }
+
+  filtradas.forEach(function(c) {
+    var tr = document.createElement('tr');
+    var dtPet = (c.data_peticao || '').trim() || (c.data_registro || '').slice(0, 10);
+    var dias = calcularDiasProtocoloCaut(c);
+    var st = c.status || 'Pedido';
+    var pendente = (st === 'Pedido' || st === 'Deferido');
+
+    var badgeDias = '<span class="badge-prazo" style="background:#f1f5f9;color:#475569;">-</span>';
+    if (dias !== null) {
+      if (!pendente) {
+        badgeDias = '<span class="badge-prazo" style="background:#f1f5f9;color:#475569;">' + dias + ' dia(s) da petição</span>';
+      } else if (dias > 20) {
+        badgeDias = '<span class="badge-prazo prazo-vencido">🚨 ' + dias + ' dia(s)</span>';
+      } else if (dias >= 8) {
+        badgeDias = '<span class="badge-prazo prazo-atencao">⚠️ ' + dias + ' dia(s)</span>';
+      } else {
+        badgeDias = '<span class="badge-prazo prazo-ok">' + (dias === 0 ? 'Hoje (0d)' : dias + ' dia(s)') + '</span>';
+      }
+    }
+
+    var badgeSt = '';
+    if (st === 'Pedido') badgeSt = '<span class="badge-prazo" style="background:#fef3c7;color:#92400e;">⏳ Pedido</span>';
+    else if (st === 'Deferido') badgeSt = '<span class="badge-prazo" style="background:#dbeafe;color:#1e40af;">✅ Deferido</span>';
+    else if (st === 'Cumprido') badgeSt = '<span class="badge-prazo" style="background:#dcfce7;color:#166534;">🎯 Cumprido</span>';
+    else if (st === 'Respondido') badgeSt = '<span class="badge-prazo" style="background:#ccfbf1;color:#0f766e;">📩 Respondido</span>';
+    else badgeSt = '<span class="badge-prazo" style="background:#fee2e2;color:#991b1b;">❌ ' + String(st).replace(/</g,'&lt;') + '</span>';
+
+    criarCelula(tr, formatarDataSimples(dtPet), false);
+    criarCelula(tr, badgeDias, false);
+    criarCelula(tr, c.procedimento || '-', true);
+    criarCelula(tr, c.numero_processo || '-', false);
+    criarCelula(tr, c.tipo || '-', false);
+    criarCelula(tr, badgeSt, false);
+    criarCelula(tr, c.observacao || '', false);
+
+    var tdAc = document.createElement('td');
+    tdAc.className = 'col-acao';
+    var selSt = document.createElement('select');
+    selSt.style.cssText = 'width:auto; padding:3px 5px; font-size:11px; margin-right:4px;';
+    ['Pedido', 'Deferido', 'Indeferido', 'Cumprido', 'Respondido'].forEach(function(op) {
+      var o = document.createElement('option');
+      o.value = op;
+      o.textContent = op;
+      if (op === st) o.selected = true;
+      selSt.appendChild(o);
+    });
+    selSt.onchange = function() {
+      atualizarStatusCautelarRapido(c, this.value);
+    };
+    var bEd = document.createElement('button');
+    bEd.type = 'button';
+    bEd.className = 'btn-mini';
+    bEd.style.background = '#0284c7';
+    bEd.innerText = '✏️';
+    bEd.title = 'Abrir esta cautelar na Aba 3 para edição completa';
+    bEd.onclick = function() {
+      irAbaComFiltro('caut', '');
+      editarCaut(c);
+    };
+    tdAc.appendChild(selSt);
+    tdAc.appendChild(bEd);
+    tr.appendChild(tdAc);
+    tb.appendChild(tr);
+  });
+}
+
+function atualizarStatusCautelarRapido(c, novoStatus) {
+  var payload = {
+    id: c.id,
+    data_registro: c.data_registro || '',
+    data_peticao: c.data_peticao || '',
+    procedimento: c.procedimento || '',
+    numero_processo: c.numero_processo || '',
+    tipo: c.tipo || '',
+    status: novoStatus,
+    observacao: c.observacao || ''
+  };
+  fetch('/api/cautelar/salvar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function(resp) {
+    if (!resp.ok) throw new Error('Erro no servidor');
+    var ehPrisao = (payload.tipo === 'Prisão Preventiva' || payload.tipo === 'Prisão Temporária');
+    if (ehPrisao && novoStatus === 'Cumprido') {
+      if (confirm('Medida de ' + payload.tipo + ' marcada como CUMPRIDA. Deseja lançar e contabilizar automaticamente nas Prisões Realizadas agora?')) {
+        return fetch('/api/prisao/salvar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: null,
+            data_hora: payload.data_registro || new Date().toISOString().slice(0, 16),
+            nome_preso: payload.observacao || ('Alvo - ' + payload.procedimento),
+            tipo_prisao: (payload.tipo === 'Prisão Preventiva') ? 'Preventiva' : 'Temporária',
+            procedimento: payload.procedimento,
+            numero_processo: payload.numero_processo,
+            origem_cautelar: 'Pedido DP (Cautelar)'
+          })
+        });
+      }
+    }
+  }).then(function() {
+    carregarTudo();
+  }).catch(function(e) {
+    alert('Não foi possível atualizar o status: ' + e.message);
+  });
 }
 
 function desenharGraficos(dadosPris, dadosCaut) {
