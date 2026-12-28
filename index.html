@@ -88,7 +88,7 @@ tr:nth-child(even) { background: #f8fafc; }
       <div>
         <h1>Polícia Civil - Rio Grande do Sul</h1>
         <p>Delegacia de Polícia — Controle Cartorário, IPs, Cautelares e Estatístico</p>
-        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.20 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
+        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.21 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
       </div>
     </div>
     <div class="ciclo-badge">
@@ -115,6 +115,8 @@ tr:nth-child(even) { background: #f8fafc; }
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;" class="no-print">
       <h2 style="margin:0; border:none;">Painel Executivo e Fechamento</h2>
       <button type="button" class="btn btn-azul" style="background:#0f766e;" onclick="abrirModalCumprimento()">📎 Anexar Ocorrência de Cumprimento (Prisão / Mandado / Busca)</button>
+      <button type="button" class="btn btn-cinza" style="background:#334155;" onclick="document.getElementById('inp-import-db-painel').click()" title="Importar arquivo controle_cautelares_dpsjn.db de outro PC ou backup diretamente para a pasta ativa">📥 Importar Banco (.db)</button>
+      <input type="file" id="inp-import-db-painel" accept=".db,.sqlite,.sqlite3" style="display:none;" onchange="importarBancoDbPainel(event)">
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
         <div style="background:#fff7ed; border:1px solid #fdba74; padding:6px 10px; border-radius:6px; display:flex; align-items:center; gap:6px;">
           <strong style="font-size:11px; color:#9a3412;">SEMANA ATUAL:</strong>
@@ -523,7 +525,7 @@ tr:nth-child(even) { background: #f8fafc; }
   </div>
 
 <footer class="no-print" style="text-align:center; padding:14px 16px 20px; font-size:11.5px; color:#475569; border-top:1px solid #cbd5e1; margin-top:18px; line-height:1.55;">
-    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.20</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
+    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.21</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
     <div style="font-size:10.5px; color:#64748b; margin-top:2px;">© 2026 — Todos os direitos reservados (Lei nº 9.609/1998 e Lei nº 9.610/1998). Uso institucional e pessoal autorizado.</div>
   </footer>
 </div>
@@ -1540,6 +1542,35 @@ function exportarDados(escopo, formato) {
   </div>
 
 <script>
+
+function importarBancoDbPainel(ev) {
+  var f = ev && ev.target && ev.target.files && ev.target.files[0];
+  if (!f) return;
+  if (!confirm('Importar o banco "' + f.name + '" para o Painel de Controle?\n\nUm backup automático do banco atual será criado antes da substituição.')) {
+    ev.target.value = '';
+    return;
+  }
+  var r = new FileReader();
+  r.onload = function(e) {
+    fetch('/api/importar_db', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ db_base64: e.target.result, nome: f.name })
+    }).then(function(resp){ return resp.json(); }).then(function(res) {
+      if (res && res.status === 'ok') {
+        alert('Banco de dados importado e posicionado com sucesso! Os dados serão recarregados.');
+        carregarTudo();
+      } else {
+        alert('Não foi possível importar o banco: ' + ((res && res.mensagem) || 'erro desconhecido'));
+      }
+    }).catch(function(err) {
+      alert('Erro ao enviar banco para o servidor Python: ' + err.message);
+    });
+  };
+  r.readAsDataURL(f);
+  ev.target.value = '';
+}
+
 function fecharModalPainel(id) {
   var el = document.getElementById(id);
   if (el) el.style.display = 'none';

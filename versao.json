@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.20",
+  "versao": "1.0.21",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Dashboard interativo com painel de monitoramento de cautelares por status (Pedido, Deferido, Cumprido, Respondido, Indeferido), contador de dias protocolados, filtros e atualizacao rapida de status."
+  "notas": "Botao Importar Banco (.db) direto na tela com validacao SQLite, backup preventivo e migracao automatica."
 }
