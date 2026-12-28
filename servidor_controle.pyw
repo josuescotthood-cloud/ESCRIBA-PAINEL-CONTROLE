@@ -480,6 +480,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             num_ip_val = (body.get("numero_ip") or "").strip()
             num_proc_val = (body.get("numero_processo") or "").strip()
             if body.get("id"):
+                c.execute("SELECT numero_ip, numero_processo FROM inqueritos WHERE id=?", (body["id"],))
+                ant = c.fetchone()
+                old_ip_norm = _norm_num_ip(ant[0]) if ant else ""
+                new_ip_norm = _norm_num_ip(num_ip_val)
+                old_proc_val = (ant[1] or "").strip() if ant else ""
                 c.execute("""UPDATE inqueritos SET
                     numero_ip=?, data_instauracao=?, indiciado=?, natureza=?,
                     enquadramento_prazo=?, data_inicio=?, data_prazo=?, status=?, responsavel=?, numero_processo=?
@@ -490,6 +495,42 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                      body.get("data_prazo", ""), body.get("status", "Em Andamento"),
                      (body.get("responsavel") or "").strip(), num_proc_val,
                      body["id"]))
+                if old_ip_norm and new_ip_norm and old_ip_norm.lower() != new_ip_norm.lower():
+                    c.execute("SELECT id, procedimento, ips_vinculados FROM processos")
+                    for pid_r, proc_r, ips_r in c.fetchall():
+                        ips_l = _parse_json_lista(ips_r)
+                        mudou_p = False
+                        novos_ips = []
+                        for x in ips_l:
+                            if _norm_num_ip(x).lower() == old_ip_norm.lower():
+                                novos_ips = _adicionar_unico(novos_ips, new_ip_norm)
+                                mudou_p = True
+                            else:
+                                novos_ips = _adicionar_unico(novos_ips, x)
+                        novo_proc_r = proc_r
+                        if _norm_num_ip(proc_r).lower() == old_ip_norm.lower():
+                            novo_proc_r = new_ip_norm
+                            mudou_p = True
+                        if mudou_p:
+                            c.execute("UPDATE processos SET procedimento=?, ips_vinculados=? WHERE id=?",
+                                      (novo_proc_r, json.dumps(novos_ips, ensure_ascii=False), pid_r))
+                    c.execute("SELECT id, procedimento FROM cautelares")
+                    for cid_r, cproc_r in c.fetchall():
+                        if _norm_num_ip(cproc_r).lower() == old_ip_norm.lower():
+                            c.execute("UPDATE cautelares SET procedimento=? WHERE id=?", (num_ip_val, cid_r))
+                    c.execute("SELECT id, procedimento FROM prisoes")
+                    for prid_r, pproc_r in c.fetchall():
+                        if _norm_num_ip(pproc_r).lower() == old_ip_norm.lower():
+                            c.execute("UPDATE prisoes SET procedimento=? WHERE id=?", (num_ip_val, prid_r))
+                if old_proc_val and old_proc_val != num_proc_val and old_ip_norm:
+                    c.execute("SELECT id, procedimento, ips_vinculados FROM processos WHERE numero_processo=?", (old_proc_val,))
+                    rp_old = c.fetchone()
+                    if rp_old:
+                        ips_at = _parse_json_lista(rp_old[2])
+                        novos_ips = [x for x in ips_at if _norm_num_ip(x).lower() != old_ip_norm.lower()]
+                        novo_pr = rp_old[1] if _norm_num_ip(rp_old[1]).lower() != old_ip_norm.lower() else (novos_ips[0] if novos_ips else "")
+                        c.execute("UPDATE processos SET procedimento=?, ips_vinculados=? WHERE id=?",
+                                  (novo_pr, json.dumps(novos_ips, ensure_ascii=False), rp_old[0]))
             else:
                 c.execute("""INSERT INTO inqueritos
                     (numero_ip, data_instauracao, indiciado, natureza, enquadramento_prazo, data_inicio, data_prazo, status, responsavel, numero_processo)
@@ -622,28 +663,52 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         elif rota == "/api/processo/salvar":
             np = (body.get("numero_processo") or "").strip()
             tipo_p = (body.get("tipo") or "Processo do IP").strip()
-            proc_p = (body.get("procedimento") or "").strip()
+            proc_p = _norm_num_ip(body.get("procedimento") or "")
             orig_p = (body.get("processo_originario") or "").strip()
             obs_p = (body.get("observacao") or "").strip()
             dt_p = (body.get("data_registro") or datetime.now().strftime("%Y-%m-%dT%H:%M")).strip()
-            ips_vinc = _parse_json_lista(body.get("ips_vinculados"))
+            ips_vinc_raw = _parse_json_lista(body.get("ips_vinculados"))
+            ips_vinc = []
+            for x in ips_vinc_raw:
+                ips_vinc = _adicionar_unico(ips_vinc, _norm_num_ip(x))
             if proc_p:
-                ips_vinc = _adicionar_unico(ips_vinc, _norm_num_ip(proc_p))
+                ips_vinc = _adicionar_unico(ips_vinc, proc_p)
             procs_vinc = _parse_json_lista(body.get("processos_vinculados"))
             if orig_p and orig_p != np:
                 procs_vinc = _adicionar_unico(procs_vinc, orig_p)
             ips_json = json.dumps(ips_vinc, ensure_ascii=False)
             pv_json = json.dumps(procs_vinc, ensure_ascii=False)
+            old_np = ""
+            old_ips = []
             if body.get("id"):
+                c.execute("SELECT numero_processo, procedimento, ips_vinculados FROM processos WHERE id=?", (body["id"],))
+                ant_p = c.fetchone()
+                if ant_p:
+                    old_np = (ant_p[0] or "").strip()
+                    old_ips = _parse_json_lista(ant_p[2])
+                    if ant_p[1]:
+                        old_ips = _adicionar_unico(old_ips, _norm_num_ip(ant_p[1]))
                 c.execute("""UPDATE processos SET
                     numero_processo=?, tipo=?, procedimento=?, processo_originario=?,
                     processos_vinculados=?, ips_vinculados=?, observacao=?, data_registro=?
                     WHERE id=?""",
                     (np, tipo_p, proc_p or (ips_vinc[0] if ips_vinc else ""), orig_p, pv_json, ips_json, obs_p, dt_p, body["id"]))
+                if old_np and np and old_np != np:
+                    c.execute("UPDATE inqueritos SET numero_processo=? WHERE numero_processo=?", (np, old_np))
+                    c.execute("UPDATE processos SET processo_originario=? WHERE processo_originario=?", (np, old_np))
+                    c.execute("SELECT id, processos_vinculados FROM processos")
+                    for pid_o, pv_o in c.fetchall():
+                        l_o = _parse_json_lista(pv_o)
+                        if old_np in l_o:
+                            l_o = [np if x == old_np else x for x in l_o]
+                            c.execute("UPDATE processos SET processos_vinculados=? WHERE id=?", (json.dumps(l_o, ensure_ascii=False), pid_o))
             else:
-                c.execute("SELECT id FROM processos WHERE numero_processo = ?", (np,))
+                c.execute("SELECT id, procedimento, ips_vinculados FROM processos WHERE numero_processo = ?", (np,))
                 ex = c.fetchone()
                 if ex:
+                    old_ips = _parse_json_lista(ex[2])
+                    if ex[1]:
+                        old_ips = _adicionar_unico(old_ips, _norm_num_ip(ex[1]))
                     c.execute("""UPDATE processos SET
                         tipo=?, procedimento=?, processo_originario=?,
                         processos_vinculados=?, ips_vinculados=?, observacao=?, data_registro=?
@@ -654,6 +719,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         (numero_processo, tipo, procedimento, processo_originario, processos_vinculados, ips_vinculados, observacao, data_registro)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                         (np, tipo_p, proc_p or (ips_vinc[0] if ips_vinc else ""), orig_p, pv_json, ips_json, obs_p, dt_p))
+            novos_ips_low = set(_norm_num_ip(x).lower() for x in ips_vinc)
+            for old_ip_item in old_ips:
+                o_norm = _norm_num_ip(old_ip_item)
+                if o_norm and o_norm.lower() not in novos_ips_low:
+                    r_ip_rem = _buscar_ip_row(c, o_norm)
+                    if r_ip_rem and (r_ip_rem[2] or "").strip() in (np, old_np):
+                        c.execute("UPDATE inqueritos SET numero_processo='' WHERE id=?", (r_ip_rem[0],))
             for ip_v in ips_vinc:
                 _sincronizar_vinculo_ip_inicial(c, ip_v, np)
             _sincronizar_vinculos_reciprocos_processo(c, np, procs_vinc + ([orig_p] if orig_p else []))
@@ -692,15 +764,42 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
         elif rota == "/api/ip/vincular-processos":
             ip_id = body.get("ip_id")
-            num_ip = _norm_num_ip(body.get("numero_ip") or "")
+            novo_ip_raw = (body.get("novo_numero_ip") or "").strip()
+            num_ip = _norm_num_ip(novo_ip_raw or body.get("numero_ip") or "")
             proc_ini = (body.get("numero_processo_inicial") or "").strip()
             lista_p = body.get("processos") or []
+            old_ip_norm = ""
             if ip_id:
-                c.execute("UPDATE inqueritos SET numero_processo=? WHERE id=?", (proc_ini, ip_id))
+                c.execute("SELECT numero_ip FROM inqueritos WHERE id=?", (ip_id,))
+                r_ant = c.fetchone()
+                old_ip_norm = _norm_num_ip(r_ant[0]) if r_ant else ""
+                if novo_ip_raw:
+                    c.execute("UPDATE inqueritos SET numero_ip=?, numero_processo=? WHERE id=?", (novo_ip_raw, proc_ini, ip_id))
+                else:
+                    c.execute("UPDATE inqueritos SET numero_processo=? WHERE id=?", (proc_ini, ip_id))
             elif num_ip:
                 r_ip = _buscar_ip_row(c, num_ip)
                 if r_ip:
+                    old_ip_norm = _norm_num_ip(r_ip[1])
                     c.execute("UPDATE inqueritos SET numero_processo=? WHERE id=?", (proc_ini, r_ip[0]))
+            if old_ip_norm and num_ip and old_ip_norm.lower() != num_ip.lower():
+                c.execute("SELECT id, procedimento, ips_vinculados FROM processos")
+                for pid_r, proc_r, ips_r in c.fetchall():
+                    ips_l = _parse_json_lista(ips_r)
+                    mudou_p = False
+                    novos_ips = []
+                    for x in ips_l:
+                        if _norm_num_ip(x).lower() == old_ip_norm.lower():
+                            novos_ips = _adicionar_unico(novos_ips, num_ip)
+                            mudou_p = True
+                        else:
+                            novos_ips = _adicionar_unico(novos_ips, x)
+                    novo_proc_r = num_ip if _norm_num_ip(proc_r).lower() == old_ip_norm.lower() else proc_r
+                    if novo_proc_r != proc_r:
+                        mudou_p = True
+                    if mudou_p:
+                        c.execute("UPDATE processos SET procedimento=?, ips_vinculados=? WHERE id=?",
+                                  (novo_proc_r, json.dumps(novos_ips, ensure_ascii=False), pid_r))
             if proc_ini and not any((x.get("numero_processo") or "").strip() == proc_ini for x in lista_p):
                 lista_p.insert(0, {"numero_processo": proc_ini, "tipo": "Processo do IP"})
             for item in lista_p:
@@ -711,13 +810,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     _garantir_processo_vinculado(c, np, tp, num_ip, orig)
             if body.get("remover_nao_listados") and num_ip:
                 ativos_set = set((x.get("numero_processo") or "").strip() for x in lista_p if (x.get("numero_processo") or "").strip())
-                c.execute("SELECT id, numero_processo, ips_vinculados FROM processos")
+                c.execute("SELECT id, numero_processo, procedimento, ips_vinculados FROM processos")
                 for row in c.fetchall():
-                    pid, pnum, ips_raw = row
+                    pid, pnum, pproc, ips_raw = row
                     ips_at = _parse_json_lista(ips_raw)
-                    if any(x.lower() == num_ip.lower() for x in ips_at) and pnum not in ativos_set:
-                        novos_ips = [x for x in ips_at if x.lower() != num_ip.lower()]
-                        c.execute("UPDATE processos SET ips_vinculados=? WHERE id=?", (json.dumps(novos_ips, ensure_ascii=False), pid))
+                    tem_ip = any(_norm_num_ip(x).lower() == num_ip.lower() for x in ips_at) or (_norm_num_ip(pproc).lower() == num_ip.lower())
+                    if tem_ip and pnum not in ativos_set:
+                        novos_ips = [x for x in ips_at if _norm_num_ip(x).lower() != num_ip.lower()]
+                        novo_pproc = pproc if _norm_num_ip(pproc).lower() != num_ip.lower() else (novos_ips[0] if novos_ips else "")
+                        c.execute("UPDATE processos SET procedimento=?, ips_vinculados=? WHERE id=?",
+                                  (novo_pproc, json.dumps(novos_ips, ensure_ascii=False), pid))
 
         elif rota == "/api/excluir":
             tabela = body.get("tabela", "")

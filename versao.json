@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.18",
+  "versao": "1.0.19",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Vinculo bidirecional IP <-> Processo (processo inicial e multiplos processos no IP), nova aba 5. Processos Judiciais com lancamento por Copia e Cola do eProc (IP, Denuncia, MBA, PP e Cautelares) e vinculo entre processo originario e desdobramentos."
+  "notas": "Permite editar numero do IP e vinculos bidirecionais IP <-> Processo em qualquer etapa, seletores de IPs e processos existentes nos formularios/modais, botao Vincular nas Cautelares e extracao fiel de IP no copia e cola (sem inventar numero de datas)."
 }
