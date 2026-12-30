@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.22",
+  "versao": "1.0.23",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Controle de ocorrencias (BO/RO) vinculadas ao IP com inclusao, atualizacao, exclusao, busca e extracao automatica."
+  "notas": "Botao Atualizar no topo + auto-refresh ao retornar ao Painel (sem fechar ao detectar nova capa) e exibicao organizada das ocorrencias vinculadas ao IP."
 }

@@ -88,7 +88,7 @@ tr:nth-child(even) { background: #f8fafc; }
       <div>
         <h1>Polícia Civil - Rio Grande do Sul</h1>
         <p>Delegacia de Polícia — Controle Cartorário, IPs, Cautelares e Estatístico</p>
-        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.22 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
+        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.23 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
       </div>
     </div>
     <div class="ciclo-badge">
@@ -109,6 +109,7 @@ tr:nth-child(even) { background: #f8fafc; }
     <button type="button" class="aba-btn" onclick="abrirAba('caut', this)">3. Buscas, Prisões e Sigilos</button>
     <button type="button" class="aba-btn" onclick="abrirAba('pris', this)">4. Prisões Realizadas</button>
     <button type="button" class="aba-btn" onclick="abrirAba('proc', this)">5. Processos Judiciais</button>
+    <button type="button" id="btn-atualizar-painel" class="aba-btn" onclick="atualizarPainelManual(this)" title="Recarregar IPs, Cautelares, Prisões e Capas do servidor sem precisar fechar o Painel" style="margin-left:auto; background:#0284c7; color:#fff;">🔄 Atualizar</button>
   </div>
   </div>
   <div id="aba-dash" class="secao ativa">
@@ -317,6 +318,7 @@ tr:nth-child(even) { background: #f8fafc; }
       </div>
       <span id="lbl-resumo-filtro-ip" style="font-size:12px; font-weight:700; color:#1e3a8a;"></span>
     </div>
+    <div style="overflow-x:auto;">
     <table>
       <thead>
         <tr>
@@ -336,6 +338,7 @@ tr:nth-child(even) { background: #f8fafc; }
       </thead>
       <tbody id="tb-ips"></tbody>
     </table>
+    </div>
   </div>
   <div id="aba-caut" class="secao">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;"><h2 style="margin:0; border:none; padding:0;">Controle de Pedidos de Buscas, Prisões e Quebras de Sigilo (Ciclo Sexta 12:00h)</h2><button type="button" class="btn btn-azul no-print" style="background:#0f766e;" onclick="abrirModalCumprimento('Busca e Apreensão')">📎 Anexar Ocorrência de Cumprimento</button></div><hr style="border:none; border-top:2px solid #1a365d; margin:0 0 12px 0;">
@@ -530,7 +533,7 @@ tr:nth-child(even) { background: #f8fafc; }
   </div>
 
 <footer class="no-print" style="text-align:center; padding:14px 16px 20px; font-size:11.5px; color:#475569; border-top:1px solid #cbd5e1; margin-top:18px; line-height:1.55;">
-    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.22</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
+    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.23</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
     <div style="font-size:10.5px; color:#64748b; margin-top:2px;">© 2026 — Todos os direitos reservados (Lei nº 9.609/1998 e Lei nº 9.610/1998). Uso institucional e pessoal autorizado.</div>
   </footer>
 </div>
@@ -610,8 +613,10 @@ function atualizarLabelCiclo() {
   document.getElementById('lbl-ciclo').innerText = fmt(j.inicio) + ' até ' + fmt(j.fim);
 }
 
+var _ultimoRefreshPainelMs = 0;
 function carregarTudo() {
-  fetch('/api/tudo').then(function(r) { return r.json(); }).then(function(dados) {
+  _ultimoRefreshPainelMs = Date.now();
+  return fetch('/api/tudo?t=' + _ultimoRefreshPainelMs, { cache: 'no-store' }).then(function(r) { return r.json(); }).then(function(dados) {
     dadosGlobais = dados;
     // logo ESCRIBA mantida no topo
     atualizarDatalistsVinculos();
@@ -620,10 +625,44 @@ function carregarTudo() {
     renderizarPrisoes();
     renderizarProcessos();
     atualizarDashboard();
+    return dados;
   }).catch(function() {
     atualizarDashboard();
   });
 }
+
+function atualizarPainelManual(btn) {
+  var b = btn || document.getElementById('btn-atualizar-painel');
+  if (b) {
+    b.disabled = true;
+    b.textContent = '⏳ Atualizando...';
+  }
+  Promise.all([
+    carregarTudo(),
+    typeof verificarStatusHubPainel === 'function' ? verificarStatusHubPainel() : Promise.resolve()
+  ]).finally(function() {
+    if (b) {
+      b.disabled = false;
+      b.textContent = '✅ Atualizado';
+      b.style.background = '#15803d';
+      setTimeout(function() {
+        b.textContent = '🔄 Atualizar';
+        b.style.background = '#0284c7';
+      }, 1500);
+    }
+  });
+}
+
+window.addEventListener('focus', function() {
+  if (Date.now() - _ultimoRefreshPainelMs > 2500) {
+    carregarTudo();
+  }
+});
+document.addEventListener('visibilitychange', function() {
+  if (!document.hidden && (Date.now() - _ultimoRefreshPainelMs > 2500)) {
+    carregarTudo();
+  }
+});
 
 function formatarDataSimples(iso) {
   if (!iso) return "-";
@@ -936,13 +975,18 @@ function renderizarIPs() {
       : '<span style="color:#94a3b8; font-size:11px;">Sem processo</span>';
     var ocorrsVinc = obterOcorrenciasDoIP(ip);
     var htmlOcorrsIp = ocorrsVinc.length
-      ? ocorrsVinc.map(function(o, idxO) {
+      ? '<div style="display:flex; flex-direction:column; gap:4px; min-width:165px;">' + ocorrsVinc.map(function(o, idxO) {
           var numEsc = String(o.numero || '').replace(/</g, '&lt;');
           var obsEsc = String(o.observacao || '').replace(/</g, '&lt;');
-          var badgeIni = (ocorrsVinc.length > 1 && idxO === 0) ? ' <span style="background:#e0f2fe;color:#0369a1;padding:1px 4px;border-radius:3px;font-size:10px;font-weight:700;">Principal</span>' : '';
-          return '<div style="margin-bottom:2px; font-size:11.5px;"><strong>' + numEsc + '</strong>' + badgeIni + (obsEsc ? '<br><span style="color:#475569;font-size:10.5px;">' + obsEsc + '</span>' : '') + '</div>';
-        }).join('')
-      : '<span style="color:#94a3b8; font-size:11px;">Sem ocorrência</span>';
+          var badgeIni = (ocorrsVinc.length > 1 && idxO === 0) ? '<span style="background:#e0f2fe; color:#0369a1; padding:1px 5px; border-radius:4px; font-size:9.5px; font-weight:700; white-space:nowrap;">★ Principal</span>' : '';
+          return '<div style="background:#f8fafc; border:1px solid #cbd5e1; border-left:3px solid ' + (idxO === 0 ? '#0284c7' : '#94a3b8') + '; border-radius:5px; padding:3px 7px; font-size:11.5px; line-height:1.25;">' +
+            '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">' +
+              '<strong style="white-space:nowrap; color:#0f172a;">' + numEsc + '</strong>' + badgeIni +
+            '</div>' +
+            (obsEsc ? '<div style="color:#475569; font-size:10.5px; margin-top:2px;">' + obsEsc + '</div>' : '') +
+          '</div>';
+        }).join('') + '</div>'
+      : '<span style="color:#94a3b8; font-size:11px; white-space:nowrap;">Sem ocorrência</span>';
     var tr = document.createElement('tr');
     criarCelula(tr, ip.numero_ip, true);
     criarCelula(tr, htmlProcsIp, false);
