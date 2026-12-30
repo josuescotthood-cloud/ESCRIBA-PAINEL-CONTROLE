@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.23",
+  "versao": "1.0.24",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Botao Atualizar no topo + auto-refresh ao retornar ao Painel (sem fechar ao detectar nova capa) e exibicao organizada das ocorrencias vinculadas ao IP."
+  "notas": "Exibicao em pagina inteira (largura total), coluna de acoes sempre visivel sem rolagem com botoes compactos e seletor de impressao A4 Paisagem ou Retrato."
 }

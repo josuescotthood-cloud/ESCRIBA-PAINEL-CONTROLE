@@ -6,8 +6,8 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
 * { box-sizing: border-box; font-family: Arial, sans-serif; }
-body { background: #e9ecef; margin: 0; padding: 15px; color: #111; }
-.container { max-width: 1180px; margin: 0 auto; }
+body { background: #e9ecef; margin: 0; padding: 10px 14px; color: #111; }
+.container { width: 100%; max-width: 100%; margin: 0 auto; }
 .sticky-topo-app { position: sticky; top: 0; z-index: 100; background: #f1f5f9; padding-top: 4px; padding-bottom: 6px; margin-bottom: 10px; }
 .topo-preto { background: #111; color: #fff; padding: 10px 18px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 12px; border-bottom: 3px solid #c59b27; }
 .topo-esq { display: flex; align-items: center; gap: 15px; }
@@ -44,17 +44,23 @@ h2 { margin-top: 0; color: #1a365d; border-bottom: 2px solid #1a365d; padding-bo
 .dash-monit-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px; margin-bottom: 20px; }
 .kpi span { font-size: 11px; text-transform: uppercase; color: #475569; font-weight: bold; }
 .kpi strong { display: block; font-size: 24px; margin-top: 4px; color: #0f172a; }
-.grid-form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: #f1f5f9; padding: 12px; border-radius: 6px; margin-bottom: 15px; }
+.grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; background: #f1f5f9; padding: 12px; border-radius: 6px; margin-bottom: 15px; }
 label { display: block; font-size: 11.5px; font-weight: bold; margin-bottom: 3px; color: #333; }
 input, select { width: 100%; padding: 7px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 13px; }
 .btn { padding: 9px 14px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 13px; color: #fff; }
 .btn-verde { background: #107c41; }
 .btn-laranja { background: #c2410c; }
 .btn-cinza { background: #64748b; }
-.btn-mini { padding: 4px 8px; font-size: 11px; border: none; border-radius: 3px; color: #fff; cursor: pointer; margin-right: 3px; }
-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
-th, td { border: 1px solid #cbd5e1; padding: 7px; text-align: left; }
-th { background: #111; color: #fff; text-transform: uppercase; font-size: 11px; }
+.btn-mini { padding: 4px 7px; font-size: 10.5px; border: none; border-radius: 3px; color: #fff; cursor: pointer; margin: 0; white-space: nowrap; }
+.acoes-grid-ip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; min-width: 156px; }
+.acoes-grid-ip .btn-mini { width: 100%; text-align: center; padding: 3px 5px; font-size: 10.5px; }
+th.col-acao, td.col-acao { position: sticky; right: 0; z-index: 2; box-shadow: -2px 0 6px rgba(15,23,42,0.08); }
+th.col-acao { background: #111; z-index: 3; }
+tr td.col-acao { background: #fff; }
+tr:nth-child(even) td.col-acao { background: #f8fafc; }
+table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 10px; }
+th, td { border: 1px solid #cbd5e1; padding: 6px 6px; text-align: left; vertical-align: top; }
+th { background: #111; color: #fff; text-transform: uppercase; font-size: 10.5px; white-space: nowrap; }
 tr:nth-child(even) { background: #f8fafc; }
 .badge-prazo { padding: 3px 7px; border-radius: 4px; font-weight: bold; font-size: 11px; display: inline-block; }
 .prazo-ok { background: #dcfce7; color: #166534; }
@@ -77,6 +83,7 @@ tr:nth-child(even) { background: #f8fafc; }
   @page { size: A4 landscape; margin: 8mm; }
 }
 </style>
+<style id="style-orientacao-print">@media print { @page { size: A4 landscape; margin: 8mm; } }</style>
 </head>
 <body>
 <div class="container">
@@ -88,7 +95,7 @@ tr:nth-child(even) { background: #f8fafc; }
       <div>
         <h1>Polícia Civil - Rio Grande do Sul</h1>
         <p>Delegacia de Polícia — Controle Cartorário, IPs, Cautelares e Estatístico</p>
-        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.23 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
+        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.24 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
       </div>
     </div>
     <div class="ciclo-badge">
@@ -118,7 +125,14 @@ tr:nth-child(even) { background: #f8fafc; }
       <button type="button" class="btn btn-azul" style="background:#0f766e;" onclick="abrirModalCumprimento()">📎 Anexar Ocorrência de Cumprimento (Prisão / Mandado / Busca)</button>
       <button type="button" class="btn btn-cinza" style="background:#334155;" onclick="document.getElementById('inp-import-db-painel').click()" title="Importar arquivo controle_cautelares_dpsjn.db de outro PC ou backup diretamente para a pasta ativa">📥 Importar Banco (.db)</button>
       <input type="file" id="inp-import-db-painel" accept=".db,.sqlite,.sqlite3" style="display:none;" onchange="importarBancoDbPainel(event)">
-      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <div style="background:#eff6ff; border:1px solid #93c5fd; padding:5px 9px; border-radius:6px; display:flex; align-items:center; gap:6px;">
+          <strong style="font-size:11px; color:#1e3a8a;">🖨️ A4:</strong>
+          <select id="sel-orientacao-a4" onchange="atualizarOrientacaoImpressaoA4(this.value)" style="width:auto; padding:4px 6px; font-size:11px; font-weight:700;">
+            <option value="landscape" selected>Paisagem (Horizontal)</option>
+            <option value="portrait">Retrato (Vertical)</option>
+          </select>
+        </div>
         <div style="background:#fff7ed; border:1px solid #fdba74; padding:6px 10px; border-radius:6px; display:flex; align-items:center; gap:6px;">
           <strong style="font-size:11px; color:#9a3412;">SEMANA ATUAL:</strong>
           <button type="button" class="btn btn-verde" style="padding:5px 9px; font-size:11px;" onclick="exportarDados('semana', 'xls')">Excel (.XLS)</button>
@@ -533,7 +547,7 @@ tr:nth-child(even) { background: #f8fafc; }
   </div>
 
 <footer class="no-print" style="text-align:center; padding:14px 16px 20px; font-size:11.5px; color:#475569; border-top:1px solid #cbd5e1; margin-top:18px; line-height:1.55;">
-    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.23</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
+    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.24</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
     <div style="font-size:10.5px; color:#64748b; margin-top:2px;">© 2026 — Todos os direitos reservados (Lei nº 9.609/1998 e Lei nº 9.610/1998). Uso institucional e pessoal autorizado.</div>
   </footer>
 </div>
@@ -558,6 +572,7 @@ window.onload = function() {
   calcularPrazoAuto();
   setAgoraCampos();
   atualizarLabelCiclo();
+  try { var oriSalva = localStorage.getItem('escriba_painel_orient_a4'); if (oriSalva) atualizarOrientacaoImpressaoA4(oriSalva); } catch (e) {}
   carregarTudo();
 };
 
@@ -1525,7 +1540,20 @@ window.onafterprint = function() {
   document.body.classList.remove('modo-semana');
 };
 
+function atualizarOrientacaoImpressaoA4(orient) {
+  var val = (orient === 'portrait') ? 'portrait' : 'landscape';
+  try { localStorage.setItem('escriba_painel_orient_a4', val); } catch (e) {}
+  var sel = document.getElementById('sel-orientacao-a4');
+  if (sel && sel.value !== val) sel.value = val;
+  var st = document.getElementById('style-orientacao-print');
+  if (st) {
+    st.textContent = '@media print { @page { size: A4 ' + val + '; margin: 8mm; } }';
+  }
+}
+
 function imprimirRelatorio(escopo) {
+  var sel = document.getElementById('sel-orientacao-a4');
+  atualizarOrientacaoImpressaoA4(sel ? sel.value : 'landscape');
   if (escopo === 'semana') {
     document.body.classList.add('modo-semana');
     setTimeout(function() { window.print(); }, 100);
@@ -1739,7 +1767,10 @@ function criarBotoesAcaoIP(tr, ip) {
   var b2 = document.createElement('button');
   b2.type = 'button'; b2.className = 'btn-mini'; b2.style.background = '#dc2626'; b2.innerText = 'Excluir';
   b2.onclick = function() { excluirItem('inqueritos', ip.id); };
-  td.appendChild(bCarga); td.appendChild(bProcs); td.appendChild(bOcorr); td.appendChild(bDil); td.appendChild(b1); td.appendChild(b2);
+  var wrapB = document.createElement('div');
+  wrapB.className = 'acoes-grid-ip';
+  wrapB.appendChild(bCarga); wrapB.appendChild(bProcs); wrapB.appendChild(bOcorr); wrapB.appendChild(bDil); wrapB.appendChild(b1); wrapB.appendChild(b2);
+  td.appendChild(wrapB);
   tr.appendChild(td);
 }
 
