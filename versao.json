@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.24",
+  "versao": "1.0.26",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Exibicao em pagina inteira (largura total), coluna de acoes sempre visivel sem rolagem com botoes compactos e seletor de impressao A4 Paisagem ou Retrato."
+  "notas": "Trava contra lançamento de IP em duplicidade (servidor e formulário), seleção de tipo de processo no cadastro do IP e extração completa de ocorrências vinculadas."
 }

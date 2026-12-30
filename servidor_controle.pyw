@@ -334,6 +334,11 @@ def _norm_num_ip(s):
     return re.sub(r"^(?:IP|Inqu[eé]rito(?:\s+Policial)?)\s*(?:n[º°o.]*)?\s*", "", txt, flags=re.I).strip()
 
 
+def _chave_ip_unica(s):
+    n = _norm_num_ip(s)
+    return re.sub(r"^0+(\d+/)", r"\1", n).lower().strip()
+
+
 def _parse_json_lista(val):
     if isinstance(val, list):
         return [str(x).strip() for x in val if str(x).strip()]
@@ -404,7 +409,7 @@ def _normalizar_ocorrencias_lista(val):
     return itens
 
 
-def _garantir_processo_vinculado(c, num_proc, tipo="Processo do IP", num_ip="", proc_orig="", procs_vinc=None, obs=""):
+def _garantir_processo_vinculado(c, num_proc, tipo="Processo do IP", num_ip="", proc_orig="", procs_vinc=None, obs="", forcar_tipo=False):
     np = str(num_proc or "").strip()
     if not np:
         return None
@@ -438,7 +443,7 @@ def _garantir_processo_vinculado(c, num_proc, tipo="Processo do IP", num_ip="", 
             pv_list = _adicionar_unico(pv_list, proc_orig)
         novo_orig = orig_at or proc_orig or ""
         novo_proc_at = proc_at or (_norm_num_ip(num_ip) if num_ip else "")
-        novo_tipo = tipo_at or tipo or "Processo do IP"
+        novo_tipo = (tipo or tipo_at or "Processo do IP") if forcar_tipo else (tipo_at or tipo or "Processo do IP")
         novo_obs = obs_at or obs or ""
         c.execute("""UPDATE processos SET tipo=?, procedimento=?, processo_originario=?, processos_vinculados=?, ips_vinculados=?, observacao=? WHERE id=?""",
             (novo_tipo, novo_proc_at, novo_orig, json.dumps(pv_list, ensure_ascii=False), json.dumps(ips_list, ensure_ascii=False), novo_obs, pid))
@@ -521,7 +526,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if rota == "/api/ip/salvar":
             num_ip_val = (body.get("numero_ip") or "").strip()
             num_proc_val = (body.get("numero_processo") or "").strip()
+            tipo_proc_val = (body.get("tipo_processo") or "").strip()
             tem_ocorrencias = "ocorrencias" in body
+            chave_nova = _chave_ip_unica(num_ip_val)
+            if chave_nova:
+                c.execute("SELECT id, numero_ip FROM inqueritos")
+                for rid_ex, rnum_ex in c.fetchall():
+                    if body.get("id") and str(rid_ex) == str(body.get("id")):
+                        continue
+                    if _chave_ip_unica(rnum_ex) == chave_nova:
+                        conn.close()
+                        self.responder_json({
+                            "status": "duplicado",
+                            "duplicado": True,
+                            "mensagem": f"O IP {rnum_ex} já está cadastrado no Painel de Controle (trava contra duplicidade).",
+                            "id_existente": rid_ex,
+                            "numero_ip_existente": rnum_ex
+                        }, 409)
+                        return
             ocorr_json = json.dumps(_normalizar_ocorrencias_lista(body.get("ocorrencias")), ensure_ascii=False) if tem_ocorrencias else None
             if body.get("id"):
                 c.execute("SELECT numero_ip, numero_processo, ocorrencias FROM inqueritos WHERE id=?", (body["id"],))
@@ -587,7 +609,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                      body.get("data_prazo", ""), body.get("status", "Em Andamento"),
                      (body.get("responsavel") or "").strip(), num_proc_val, ocorr_final))
             if num_proc_val:
-                _garantir_processo_vinculado(c, num_proc_val, "Processo do IP", num_ip_val)
+                _garantir_processo_vinculado(c, num_proc_val, tipo_proc_val or "Processo do IP", num_ip_val, forcar_tipo=bool(tipo_proc_val))
 
         elif rota == "/api/ip/mudar-carga":
             ip_id = body.get("id")
@@ -669,14 +691,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
         elif rota == "/api/ip/lote":
             itens = body.get("itens") or []
+            c.execute("SELECT numero_ip FROM inqueritos")
+            chaves_existentes = {_chave_ip_unica(r[0]) for r in c.fetchall() if _chave_ip_unica(r[0])}
             inseridos = 0
             for it in itens:
                 num = (it.get("numero_ip") or "").strip()
                 if not num:
                     continue
-                c.execute("SELECT id FROM inqueritos WHERE numero_ip = ?", (num,))
-                if c.fetchone():
+                ch_it = _chave_ip_unica(num)
+                if ch_it and ch_it in chaves_existentes:
                     continue
+                if ch_it:
+                    chaves_existentes.add(ch_it)
                 c.execute("""INSERT INTO inqueritos
                     (numero_ip, data_instauracao, indiciado, natureza, enquadramento_prazo, data_inicio, data_prazo, status, responsavel)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
@@ -929,8 +955,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         conn.close()
         self.responder_json({"status": "ok"})
 
-    def responder_json(self, dados):
-        self.send_response(200)
+    def responder_json(self, dados, status_code=200):
+        self.send_response(status_code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()

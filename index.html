@@ -95,7 +95,7 @@ tr:nth-child(even) { background: #f8fafc; }
       <div>
         <h1>Polícia Civil - Rio Grande do Sul</h1>
         <p>Delegacia de Polícia — Controle Cartorário, IPs, Cautelares e Estatístico</p>
-        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.24 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
+        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.26 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
       </div>
     </div>
     <div class="ciclo-badge">
@@ -308,6 +308,19 @@ tr:nth-child(even) { background: #f8fafc; }
         <input type="text" id="ip-processo" placeholder="Ex: 5000123-45.2026.8.21.0000">
       </div>
       <div>
+        <label>Tipo do Processo / Cautelar:</label>
+        <select id="ip-processo-tipo">
+          <option value="Processo do IP">Processo do IP (Principal)</option>
+          <option value="Denúncia / Ação Penal">Denúncia / Ação Penal</option>
+          <option value="MBA (Mandado de Busca)">MBA (Mandado de Busca)</option>
+          <option value="PP (Prisão Preventiva)">PP (Prisão Preventiva)</option>
+          <option value="PT (Prisão Temporária)">PT (Prisão Temporária)</option>
+          <option value="Cautelar (Sigilo / Outros)">Cautelar (Sigilo / Outros)</option>
+          <option value="Quebra de Sigilo (Bancário / Telefônico / Telemático)">Quebra de Sigilo (Bancário / Telefônico / Telemático)</option>
+          <option value="Incidente / Restituição / Outro">Incidente / Restituição / Outro</option>
+        </select>
+      </div>
+      <div>
         <label>Ocorrência(s) Vinculada(s) (BO / RO):</label>
         <input type="text" id="ip-ocorrencias" placeholder="Ex: 1234/2026, 1502/2026 (separe por vírgula)">
       </div>
@@ -466,6 +479,7 @@ tr:nth-child(even) { background: #f8fafc; }
           <option value="PP (Prisão Preventiva)">PP (Prisão Preventiva)</option>
           <option value="PT (Prisão Temporária)">PT (Prisão Temporária)</option>
           <option value="Cautelar (Sigilo / Outros)">Cautelar (Sigilo / Outros)</option>
+          <option value="Quebra de Sigilo (Bancário / Telefônico / Telemático)">Quebra de Sigilo (Bancário / Telefônico / Telemático)</option>
           <option value="Incidente / Restituição / Outro">Incidente / Restituição / Outro</option>
         </select>
       </div>
@@ -547,7 +561,7 @@ tr:nth-child(even) { background: #f8fafc; }
   </div>
 
 <footer class="no-print" style="text-align:center; padding:14px 16px 20px; font-size:11.5px; color:#475569; border-top:1px solid #cbd5e1; margin-top:18px; line-height:1.55;">
-    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.24</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
+    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.26</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
     <div style="font-size:10.5px; color:#64748b; margin-top:2px;">© 2026 — Todos os direitos reservados (Lei nº 9.609/1998 e Lei nº 9.610/1998). Uso institucional e pessoal autorizado.</div>
   </footer>
 </div>
@@ -810,27 +824,51 @@ function obterOcorrenciasDoIP(ip) {
   return out;
 }
 
-function extrairOcorrenciasTextoPainel(t) {
+function extrairOcorrenciasTextoPainel(t, ipIgnorar) {
   var limpo = normalizarSemAcentoPainel(corrigirMojibakePainel(t || ''))
-    .replace(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g, ' ');
-  var rx = /(?:Registro\s+de\s+Ocorr.{0,3}ncia|Boletim\s+de\s+Ocorr.{0,3}ncia|Ocorr.{0,3}ncia\s+Policial|Ocorr.{0,3}ncia|\bB\.?\s*O\.?|\bR\.?\s*O\.?|\bRDO\b)\s*(?:n[º°o\.\s]*)?[:\-]?\s*(\d{1,8}\s*\/\s*(?:19|20)\d{2}(?:\s*[\/\-]\s*[A-Z0-9\-]+)?)/gi;
-  var m, vistos = {}, out = [];
-  while ((m = rx.exec(limpo)) !== null) {
-    var num = m[1].replace(/\s+/g, '').trim();
-    if (!num) continue;
+    .replace(/\b\d{1,2}[\/\.]\d{1,2}[\/\.](?:19|20)?\d{2}\b/g, ' ');
+  var ipNormIgn = String(ipIgnorar || '').replace(/\s+/g, '').toLowerCase();
+  var vistos = {}, out = [];
+  function addNum(rawNum) {
+    var num = String(rawNum || '').replace(/\s+/g, '').trim();
+    if (!num) return;
     var k = num.toLowerCase();
+    if (ipNormIgn && k === ipNormIgn) return;
     if (!vistos[k]) {
       vistos[k] = true;
       out.push(num);
     }
   }
+  var rx3 = /\b(\d{1,8}\s*\/\s*(?:19|20)\d{2}\s*\/\s*[A-Z0-9\-]{2,14})\b/gi;
+  var m3;
+  while ((m3 = rx3.exec(limpo)) !== null) {
+    addNum(m3[1]);
+  }
+  var rxBloco = /(?:Registro\s*(?:\(s\))?\s+de\s+Ocorr.{0,4}ncia|Boletim\s*(?:\(s\))?\s+de\s+Ocorr.{0,4}ncia|Ocorr.{0,4}ncia\s*(?:\(s\))?\s*(?:Policial|Vinculada|Principal)?|Ocorr.{0,4}ncias|\bB\.?\s*O\.?\b|\bR\.?\s*O\.?\b|\bRDO\b)\s*(?:n[º°o\.\s]*)?[:\-]?([^\n\r]{1,200}(?:\r?\n[^\n\r]{1,100})?)/gi;
+  var mb;
+  while ((mb = rxBloco.exec(limpo)) !== null) {
+    var seg = String(mb[1] || '').split(/(?:Inqu.{0,3}rito\s+Policial|Procedimento\s+Policial|Processo\s*(?:eProc|Judicial)?|\bIP\s*n[º°o])/i)[0];
+    var rxNum = /\b(\d{1,8}\s*\/\s*(?:19|20)\d{2}(?:\s*[\/\-]\s*[A-Z0-9\-]{2,14})?)\b/gi;
+    var mn;
+    while ((mn = rxNum.exec(seg)) !== null) {
+      addNum(mn[1]);
+    }
+  }
   return out;
+}
+
+function chaveIpUnicaPainel(s) {
+  var t = String(s || '').trim();
+  var m = t.match(/(\d+\s*\/\s*20\d{2}|\d+\s*\/\s*\d{2})/);
+  var base = m ? m[1].replace(/\s+/g, '') : t.replace(/^(?:IP|Inqu[eé]rito(?:\s+Policial)?)\s*(?:n[º°o.]*)?\s*/i, '').trim();
+  return base.replace(/^0+(\d+\/)/, '$1').toLowerCase();
 }
 
 function salvarIP() {
   var campoInst = document.getElementById('ip-instauracao');
   var campoResp = document.getElementById('ip-responsavel');
   var campoProc = document.getElementById('ip-processo');
+  var campoProcTipo = document.getElementById('ip-processo-tipo');
   var campoOcorr = document.getElementById('ip-ocorrencias');
   var idAtual = document.getElementById('ip-id').value || null;
   var ocorrExistentes = [];
@@ -864,11 +902,32 @@ function salvarIP() {
     status: document.getElementById('ip-status').value,
     responsavel: campoResp ? campoResp.value.trim() : "",
     numero_processo: campoProc ? campoProc.value.trim() : "",
+    tipo_processo: campoProcTipo ? campoProcTipo.value : "Processo do IP",
     ocorrencias: ocorrLista
   };
   if (!payload.numero_ip || !payload.data_prazo) return alert("Informe o Número do IP e a Data Limite.");
+  var chaveNovaIp = chaveIpUnicaPainel(payload.numero_ip);
+  if (chaveNovaIp && dadosGlobais && Array.isArray(dadosGlobais.inqueritos)) {
+    var dup = dadosGlobais.inqueritos.find(function(x) {
+      if (idAtual && String(x.id) === String(idAtual)) return false;
+      return chaveIpUnicaPainel(x.numero_ip) === chaveNovaIp;
+    });
+    if (dup) {
+      return alert("🔒 Trava de duplicidade: o IP nº " + dup.numero_ip + " já está cadastrado no Painel de Controle. Edite o registro existente em vez de lançar novamente.");
+    }
+  }
   fetch('/api/ip/salvar', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) })
-    .then(function() { limparFormIP(); carregarTudo(); });
+    .then(async function(r) {
+      var res = {};
+      try { res = await r.json(); } catch (e) {}
+      if (!r.ok || (res && res.duplicado)) {
+        alert("🔒 " + ((res && res.mensagem) || "Este IP já está cadastrado no Painel de Controle (trava de duplicidade)."));
+        carregarTudo();
+        return;
+      }
+      limparFormIP();
+      carregarTudo();
+    });
 }
 
 function destacarFormularioPainel(el) {
@@ -892,6 +951,12 @@ function editarIP(x) {
   document.getElementById('ip-status').value = x.status || "Em Andamento";
   if (document.getElementById('ip-responsavel')) document.getElementById('ip-responsavel').value = x.responsavel || "";
   if (document.getElementById('ip-processo')) document.getElementById('ip-processo').value = x.numero_processo || "";
+  if (document.getElementById('ip-processo-tipo')) {
+    var pMatch = (dadosGlobais && Array.isArray(dadosGlobais.processos) && x.numero_processo)
+      ? dadosGlobais.processos.find(function(pr){ return String(pr.numero_processo || '').trim() === String(x.numero_processo || '').trim(); })
+      : null;
+    document.getElementById('ip-processo-tipo').value = (pMatch && pMatch.tipo) ? pMatch.tipo : "Processo do IP";
+  }
   if (document.getElementById('ip-ocorrencias')) document.getElementById('ip-ocorrencias').value = obterOcorrenciasDoIP(x).map(function(o){ return o.numero; }).join(', ');
   destacarFormularioPainel(inpNum.closest('.grid-form'));
   setTimeout(function(){ inpNum.focus(); }, 250);
@@ -908,6 +973,7 @@ function limparFormIP() {
   document.getElementById('ip-inicio').value = hojeISO;
   if (document.getElementById('ip-responsavel')) document.getElementById('ip-responsavel').value = "";
   if (document.getElementById('ip-processo')) document.getElementById('ip-processo').value = "";
+  if (document.getElementById('ip-processo-tipo')) document.getElementById('ip-processo-tipo').value = "Processo do IP";
   if (document.getElementById('ip-ocorrencias')) document.getElementById('ip-ocorrencias').value = "";
   calcularPrazoAuto();
 }
@@ -2068,7 +2134,13 @@ function processarImportIpOficial(salvarDireto) {
   else if (ehPreso) enq = 'Comum: Réu Preso (10 dias)';
 
   var cnjsNoTexto = extrairNumerosCnjTexto(t);
-  var ocorrsNoTexto = extrairOcorrenciasTextoPainel(t);
+  var ocorrsNoTexto = extrairOcorrenciasTextoPainel(t, numIp);
+  var tipoProcDet = 'Processo do IP';
+  if (/mandado\s+de\s+busca|\bMBA\b|busca\s+e\s+apreens/i.test(tNorm)) tipoProcDet = 'MBA (Mandado de Busca)';
+  else if (/pris[aã]o\s+preventiva|\bPP\b/i.test(tNorm)) tipoProcDet = 'PP (Prisão Preventiva)';
+  else if (/pris[aã]o\s+tempor[aá]ria|\bPT\b/i.test(tNorm)) tipoProcDet = 'PT (Prisão Temporária)';
+  else if (/quebra\s+de\s+sigilo|sigilo\s+banc|telem[aá]tic/i.test(tNorm)) tipoProcDet = 'Quebra de Sigilo (Bancário / Telefônico / Telemático)';
+  else if (/den[uú]ncia|a[cç][aã]o\s+penal/i.test(tNorm)) tipoProcDet = 'Denúncia / Ação Penal';
   document.getElementById('ip-id').value = '';
   document.getElementById('ip-num').value = numIp;
   document.getElementById('ip-instauracao').value = dtInst;
@@ -2079,6 +2151,7 @@ function processarImportIpOficial(salvarDireto) {
   document.getElementById('ip-status').value = 'Em Andamento';
   if (document.getElementById('ip-responsavel') && responsavel) document.getElementById('ip-responsavel').value = responsavel;
   if (document.getElementById('ip-processo')) document.getElementById('ip-processo').value = cnjsNoTexto[0] || '';
+  if (document.getElementById('ip-processo-tipo')) document.getElementById('ip-processo-tipo').value = tipoProcDet;
   if (document.getElementById('ip-ocorrencias')) document.getElementById('ip-ocorrencias').value = ocorrsNoTexto.join(', ');
   calcularPrazoAuto();
   fecharModalPainel('modal-import-ip');
@@ -2556,6 +2629,7 @@ async function salvarCumprimentoOcorrencia() {
             <option value="PP (Prisão Preventiva)">PP (Prisão Preventiva)</option>
             <option value="PT (Prisão Temporária)">PT (Prisão Temporária)</option>
             <option value="Cautelar (Sigilo / Outros)">Cautelar (Sigilo / Outros)</option>
+            <option value="Quebra de Sigilo (Bancário / Telefônico / Telemático)">Quebra de Sigilo (Bancário / Telefônico / Telemático)</option>
             <option value="Incidente / Restituição / Outro">Incidente / Restituição / Outro</option>
           </select>
           <button type="button" class="btn btn-azul" onclick="adicionarProcListaModalIP()">➕ Adicionar</button>
@@ -2589,6 +2663,7 @@ async function salvarCumprimentoOcorrencia() {
             <option value="PP (Prisão Preventiva)">PP (Prisão Preventiva)</option>
             <option value="PT (Prisão Temporária)">PT (Prisão Temporária)</option>
             <option value="Cautelar (Sigilo / Outros)">Cautelar (Sigilo / Outros)</option>
+            <option value="Quebra de Sigilo (Bancário / Telefônico / Telemático)">Quebra de Sigilo (Bancário / Telefônico / Telemático)</option>
             <option value="Incidente / Restituição / Outro">Incidente / Restituição / Outro</option>
           </select>
         </div>
