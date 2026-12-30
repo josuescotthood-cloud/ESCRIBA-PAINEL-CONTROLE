@@ -276,7 +276,8 @@ def init_db():
         data_prazo TEXT,
         status TEXT,
         responsavel TEXT DEFAULT '',
-        numero_processo TEXT DEFAULT ''
+        numero_processo TEXT DEFAULT '',
+        ocorrencias TEXT DEFAULT '[]'
     )""")
     c.execute("PRAGMA table_info(inqueritos)")
     cols_ip = [r[1] for r in c.fetchall()]
@@ -284,6 +285,8 @@ def init_db():
         c.execute("ALTER TABLE inqueritos ADD COLUMN responsavel TEXT DEFAULT ''")
     if "numero_processo" not in cols_ip:
         c.execute("ALTER TABLE inqueritos ADD COLUMN numero_processo TEXT DEFAULT ''")
+    if "ocorrencias" not in cols_ip:
+        c.execute("ALTER TABLE inqueritos ADD COLUMN ocorrencias TEXT DEFAULT '[]'")
     c.execute("""CREATE TABLE IF NOT EXISTS processos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         numero_processo TEXT,
@@ -361,6 +364,44 @@ def _buscar_ip_row(c, num_ip):
         if _norm_num_ip(r[1]) == alvo:
             return r
     return None
+
+
+def _normalizar_ocorrencias_lista(val):
+    itens = []
+    if val is None:
+        return itens
+    raw_list = []
+    if isinstance(val, list):
+        raw_list = val
+    elif isinstance(val, str):
+        s = val.strip()
+        if not s:
+            return itens
+        if s.startswith("["):
+            try:
+                parsed = json.loads(s)
+                if isinstance(parsed, list):
+                    raw_list = parsed
+            except Exception:
+                raw_list = [x.strip() for x in re.split(r"[,;\n]+", s) if x.strip()]
+        else:
+            raw_list = [x.strip() for x in re.split(r"[,;\n]+", s) if x.strip()]
+    vistos = set()
+    for it in raw_list:
+        if isinstance(it, dict):
+            num = str(it.get("numero") or it.get("ocorrencia") or "").strip()
+            obs = str(it.get("observacao") or it.get("obs") or "").strip()
+        else:
+            num = str(it or "").strip()
+            obs = ""
+        if not num:
+            continue
+        k = num.lower()
+        if k in vistos:
+            continue
+        vistos.add(k)
+        itens.append({"numero": num, "observacao": obs})
+    return itens
 
 
 def _garantir_processo_vinculado(c, num_proc, tipo="Processo do IP", num_ip="", proc_orig="", procs_vinc=None, obs=""):
@@ -480,21 +521,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if rota == "/api/ip/salvar":
             num_ip_val = (body.get("numero_ip") or "").strip()
             num_proc_val = (body.get("numero_processo") or "").strip()
+            tem_ocorrencias = "ocorrencias" in body
+            ocorr_json = json.dumps(_normalizar_ocorrencias_lista(body.get("ocorrencias")), ensure_ascii=False) if tem_ocorrencias else None
             if body.get("id"):
-                c.execute("SELECT numero_ip, numero_processo FROM inqueritos WHERE id=?", (body["id"],))
+                c.execute("SELECT numero_ip, numero_processo, ocorrencias FROM inqueritos WHERE id=?", (body["id"],))
                 ant = c.fetchone()
                 old_ip_norm = _norm_num_ip(ant[0]) if ant else ""
                 new_ip_norm = _norm_num_ip(num_ip_val)
                 old_proc_val = (ant[1] or "").strip() if ant else ""
+                ocorr_final = ocorr_json if tem_ocorrencias else (ant[2] if ant and len(ant) > 2 and ant[2] else "[]")
                 c.execute("""UPDATE inqueritos SET
                     numero_ip=?, data_instauracao=?, indiciado=?, natureza=?,
-                    enquadramento_prazo=?, data_inicio=?, data_prazo=?, status=?, responsavel=?, numero_processo=?
+                    enquadramento_prazo=?, data_inicio=?, data_prazo=?, status=?, responsavel=?, numero_processo=?, ocorrencias=?
                     WHERE id=?""",
                     (num_ip_val, body.get("data_instauracao", ""),
                      body.get("indiciado", ""), body.get("natureza", ""),
                      body.get("enquadramento_prazo", ""), body.get("data_inicio", ""),
                      body.get("data_prazo", ""), body.get("status", "Em Andamento"),
-                     (body.get("responsavel") or "").strip(), num_proc_val,
+                     (body.get("responsavel") or "").strip(), num_proc_val, ocorr_final,
                      body["id"]))
                 if old_ip_norm and new_ip_norm and old_ip_norm.lower() != new_ip_norm.lower():
                     c.execute("SELECT id, procedimento, ips_vinculados FROM processos")
@@ -533,14 +577,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         c.execute("UPDATE processos SET procedimento=?, ips_vinculados=? WHERE id=?",
                                   (novo_pr, json.dumps(novos_ips, ensure_ascii=False), rp_old[0]))
             else:
+                ocorr_final = ocorr_json if tem_ocorrencias else "[]"
                 c.execute("""INSERT INTO inqueritos
-                    (numero_ip, data_instauracao, indiciado, natureza, enquadramento_prazo, data_inicio, data_prazo, status, responsavel, numero_processo)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (numero_ip, data_instauracao, indiciado, natureza, enquadramento_prazo, data_inicio, data_prazo, status, responsavel, numero_processo, ocorrencias)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (num_ip_val, body.get("data_instauracao", ""),
                      body.get("indiciado", ""), body.get("natureza", ""),
                      body.get("enquadramento_prazo", ""), body.get("data_inicio", ""),
                      body.get("data_prazo", ""), body.get("status", "Em Andamento"),
-                     (body.get("responsavel") or "").strip(), num_proc_val))
+                     (body.get("responsavel") or "").strip(), num_proc_val, ocorr_final))
             if num_proc_val:
                 _garantir_processo_vinculado(c, num_proc_val, "Processo do IP", num_ip_val)
 
@@ -761,6 +806,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             conn.commit()
             conn.close()
             self.responder_json({"status": "ok", "inseridos": inseridos, "atualizados": atualizados})
+            return
+
+        elif rota == "/api/ip/vincular-ocorrencias":
+            ip_id = body.get("ip_id")
+            num_ip = _norm_num_ip(body.get("numero_ip") or "")
+            ocorr_norm = _normalizar_ocorrencias_lista(body.get("ocorrencias"))
+            ocorr_json = json.dumps(ocorr_norm, ensure_ascii=False)
+            if ip_id:
+                c.execute("UPDATE inqueritos SET ocorrencias=? WHERE id=?", (ocorr_json, ip_id))
+            elif num_ip:
+                r_ip = _buscar_ip_row(c, num_ip)
+                if r_ip:
+                    c.execute("UPDATE inqueritos SET ocorrencias=? WHERE id=?", (ocorr_json, r_ip[0]))
+            conn.commit()
+            conn.close()
+            self.responder_json({"status": "ok", "ocorrencias": ocorr_norm})
             return
 
         elif rota == "/api/ip/vincular-processos":

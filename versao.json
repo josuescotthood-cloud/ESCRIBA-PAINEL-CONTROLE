@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.21",
+  "versao": "1.0.22",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Botao Importar Banco (.db) direto na tela com validacao SQLite, backup preventivo e migracao automatica."
+  "notas": "Controle de ocorrencias (BO/RO) vinculadas ao IP com inclusao, atualizacao, exclusao, busca e extracao automatica."
 }

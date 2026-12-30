@@ -88,7 +88,7 @@ tr:nth-child(even) { background: #f8fafc; }
       <div>
         <h1>Polícia Civil - Rio Grande do Sul</h1>
         <p>Delegacia de Polícia — Controle Cartorário, IPs, Cautelares e Estatístico</p>
-        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.21 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
+        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.22 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
       </div>
     </div>
     <div class="ciclo-badge">
@@ -292,6 +292,10 @@ tr:nth-child(even) { background: #f8fafc; }
         <label>Nº Processo Inicial (eProc / Cautelar):</label>
         <input type="text" id="ip-processo" placeholder="Ex: 5000123-45.2026.8.21.0000">
       </div>
+      <div>
+        <label>Ocorrência(s) Vinculada(s) (BO / RO):</label>
+        <input type="text" id="ip-ocorrencias" placeholder="Ex: 1234/2026, 1502/2026 (separe por vírgula)">
+      </div>
       <div style="display:flex; align-items:flex-end; gap:6px;">
         <button type="button" class="btn btn-verde" style="width:100%;" onclick="salvarIP()">Salvar Inquérito</button>
         <button type="button" class="btn btn-cinza" onclick="limparFormIP()">Limpar</button>
@@ -309,7 +313,7 @@ tr:nth-child(even) { background: #f8fafc; }
           <option value="Em Andamento">Apenas Em Andamento</option>
           <option value="Relatado / Remetido">Relatado / Remetido</option>
         </select>
-        <input type="text" id="filtro-ip-texto" oninput="renderizarIPs()" placeholder="Buscar por nº IP, nº processo, indiciado ou fato..." style="min-width:210px; flex:1; max-width:300px;">
+        <input type="text" id="filtro-ip-texto" oninput="renderizarIPs()" placeholder="Buscar por nº IP, nº processo, ocorrência, indiciado ou fato..." style="min-width:210px; flex:1; max-width:300px;">
       </div>
       <span id="lbl-resumo-filtro-ip" style="font-size:12px; font-weight:700; color:#1e3a8a;"></span>
     </div>
@@ -318,6 +322,7 @@ tr:nth-child(even) { background: #f8fafc; }
         <tr>
           <th>Nº IP</th>
           <th>Processo(s) eProc</th>
+          <th>Ocorrência(s) (BO/RO)</th>
           <th>Instauração</th>
           <th>Indiciado</th>
           <th>Natureza</th>
@@ -525,7 +530,7 @@ tr:nth-child(even) { background: #f8fafc; }
   </div>
 
 <footer class="no-print" style="text-align:center; padding:14px 16px 20px; font-size:11.5px; color:#475569; border-top:1px solid #cbd5e1; margin-top:18px; line-height:1.55;">
-    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.21</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
+    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.22</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
     <div style="font-size:10.5px; color:#64748b; margin-top:2px;">© 2026 — Todos os direitos reservados (Lei nº 9.609/1998 e Lei nº 9.610/1998). Uso institucional e pessoal autorizado.</div>
   </footer>
 </div>
@@ -718,12 +723,83 @@ function atualizarSelectsPoliciaisIP() {
   }
 }
 
+function obterOcorrenciasDoIP(ip) {
+  if (!ip || !ip.ocorrencias) return [];
+  var arr = [];
+  if (Array.isArray(ip.ocorrencias)) {
+    arr = ip.ocorrencias;
+  } else if (typeof ip.ocorrencias === 'string') {
+    var s = ip.ocorrencias.trim();
+    if (!s) return [];
+    if (s.charAt(0) === '[') {
+      try {
+        var parsed = JSON.parse(s);
+        if (Array.isArray(parsed)) arr = parsed;
+      } catch (e) {
+        arr = s.split(/[,;\n]+/);
+      }
+    } else {
+      arr = s.split(/[,;\n]+/);
+    }
+  }
+  var vistos = {};
+  var out = [];
+  arr.forEach(function(item) {
+    var num = (item && typeof item === 'object') ? String(item.numero || item.ocorrencia || '').trim() : String(item || '').trim();
+    var obs = (item && typeof item === 'object') ? String(item.observacao || item.obs || '').trim() : '';
+    if (!num) return;
+    var k = num.toLowerCase();
+    if (vistos[k]) return;
+    vistos[k] = true;
+    out.push({ numero: num, observacao: obs });
+  });
+  return out;
+}
+
+function extrairOcorrenciasTextoPainel(t) {
+  var limpo = normalizarSemAcentoPainel(corrigirMojibakePainel(t || ''))
+    .replace(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g, ' ');
+  var rx = /(?:Registro\s+de\s+Ocorr.{0,3}ncia|Boletim\s+de\s+Ocorr.{0,3}ncia|Ocorr.{0,3}ncia\s+Policial|Ocorr.{0,3}ncia|\bB\.?\s*O\.?|\bR\.?\s*O\.?|\bRDO\b)\s*(?:n[º°o\.\s]*)?[:\-]?\s*(\d{1,8}\s*\/\s*(?:19|20)\d{2}(?:\s*[\/\-]\s*[A-Z0-9\-]+)?)/gi;
+  var m, vistos = {}, out = [];
+  while ((m = rx.exec(limpo)) !== null) {
+    var num = m[1].replace(/\s+/g, '').trim();
+    if (!num) continue;
+    var k = num.toLowerCase();
+    if (!vistos[k]) {
+      vistos[k] = true;
+      out.push(num);
+    }
+  }
+  return out;
+}
+
 function salvarIP() {
   var campoInst = document.getElementById('ip-instauracao');
   var campoResp = document.getElementById('ip-responsavel');
   var campoProc = document.getElementById('ip-processo');
+  var campoOcorr = document.getElementById('ip-ocorrencias');
+  var idAtual = document.getElementById('ip-id').value || null;
+  var ocorrExistentes = [];
+  if (idAtual && dadosGlobais && Array.isArray(dadosGlobais.inqueritos)) {
+    var ipExist = dadosGlobais.inqueritos.find(function(x){ return String(x.id) === String(idAtual); });
+    if (ipExist) ocorrExistentes = obterOcorrenciasDoIP(ipExist);
+  }
+  var mapaObs = {};
+  ocorrExistentes.forEach(function(o){ mapaObs[o.numero.toLowerCase()] = o.observacao || ''; });
+  var ocorrTexto = campoOcorr ? campoOcorr.value : '';
+  var ocorrLista = [];
+  var vistosOc = {};
+  ocorrTexto.split(/[,;\n]+/).forEach(function(s) {
+    var num = s.trim();
+    if (!num) return;
+    var k = num.toLowerCase();
+    if (!vistosOc[k]) {
+      vistosOc[k] = true;
+      ocorrLista.push({ numero: num, observacao: mapaObs[k] || '' });
+    }
+  });
   var payload = {
-    id: document.getElementById('ip-id').value || null,
+    id: idAtual,
     numero_ip: document.getElementById('ip-num').value.trim(),
     data_instauracao: campoInst ? campoInst.value : "",
     indiciado: document.getElementById('ip-ind').value.trim(),
@@ -733,7 +809,8 @@ function salvarIP() {
     data_prazo: document.getElementById('ip-prazo').value,
     status: document.getElementById('ip-status').value,
     responsavel: campoResp ? campoResp.value.trim() : "",
-    numero_processo: campoProc ? campoProc.value.trim() : ""
+    numero_processo: campoProc ? campoProc.value.trim() : "",
+    ocorrencias: ocorrLista
   };
   if (!payload.numero_ip || !payload.data_prazo) return alert("Informe o Número do IP e a Data Limite.");
   fetch('/api/ip/salvar', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) })
@@ -761,6 +838,7 @@ function editarIP(x) {
   document.getElementById('ip-status').value = x.status || "Em Andamento";
   if (document.getElementById('ip-responsavel')) document.getElementById('ip-responsavel').value = x.responsavel || "";
   if (document.getElementById('ip-processo')) document.getElementById('ip-processo').value = x.numero_processo || "";
+  if (document.getElementById('ip-ocorrencias')) document.getElementById('ip-ocorrencias').value = obterOcorrenciasDoIP(x).map(function(o){ return o.numero; }).join(', ');
   destacarFormularioPainel(inpNum.closest('.grid-form'));
   setTimeout(function(){ inpNum.focus(); }, 250);
 }
@@ -776,6 +854,7 @@ function limparFormIP() {
   document.getElementById('ip-inicio').value = hojeISO;
   if (document.getElementById('ip-responsavel')) document.getElementById('ip-responsavel').value = "";
   if (document.getElementById('ip-processo')) document.getElementById('ip-processo').value = "";
+  if (document.getElementById('ip-ocorrencias')) document.getElementById('ip-ocorrencias').value = "";
   calcularPrazoAuto();
 }
 
@@ -822,7 +901,8 @@ function renderizarIPs() {
     if (fStatus && ip.status !== fStatus) return false;
     if (fTexto) {
       var procsDoIp = obterProcessosDoIP(ip);
-      var blob = [ip.numero_ip, ip.numero_processo || '', procsDoIp.map(function(x){return x.numero_processo;}).join(' '), ip.indiciado, ip.natureza, ip.responsavel, ip.status].join(' ').toLowerCase();
+      var ocorrsDoIp = obterOcorrenciasDoIP(ip);
+      var blob = [ip.numero_ip, ip.numero_processo || '', procsDoIp.map(function(x){return x.numero_processo;}).join(' '), ocorrsDoIp.map(function(o){return o.numero + ' ' + (o.observacao || '');}).join(' '), ip.indiciado, ip.natureza, ip.responsavel, ip.status].join(' ').toLowerCase();
       if (blob.indexOf(fTexto) === -1) return false;
     }
     return true;
@@ -854,9 +934,19 @@ function renderizarIPs() {
           return '<div style="margin-bottom:2px; font-size:11.5px;"><strong>' + numEsc + '</strong>' + badgeIni + (tipoEsc ? '<br><span style="color:#475569;font-size:10.5px;">' + tipoEsc + '</span>' : '') + '</div>';
         }).join('')
       : '<span style="color:#94a3b8; font-size:11px;">Sem processo</span>';
+    var ocorrsVinc = obterOcorrenciasDoIP(ip);
+    var htmlOcorrsIp = ocorrsVinc.length
+      ? ocorrsVinc.map(function(o, idxO) {
+          var numEsc = String(o.numero || '').replace(/</g, '&lt;');
+          var obsEsc = String(o.observacao || '').replace(/</g, '&lt;');
+          var badgeIni = (ocorrsVinc.length > 1 && idxO === 0) ? ' <span style="background:#e0f2fe;color:#0369a1;padding:1px 4px;border-radius:3px;font-size:10px;font-weight:700;">Principal</span>' : '';
+          return '<div style="margin-bottom:2px; font-size:11.5px;"><strong>' + numEsc + '</strong>' + badgeIni + (obsEsc ? '<br><span style="color:#475569;font-size:10.5px;">' + obsEsc + '</span>' : '') + '</div>';
+        }).join('')
+      : '<span style="color:#94a3b8; font-size:11px;">Sem ocorrência</span>';
     var tr = document.createElement('tr');
     criarCelula(tr, ip.numero_ip, true);
     criarCelula(tr, htmlProcsIp, false);
+    criarCelula(tr, htmlOcorrsIp, false);
     criarCelula(tr, formatarDataSimples(ip.data_instauracao), false);
     criarCelula(tr, ip.indiciado, false);
     criarCelula(tr, ip.natureza, false);
@@ -1589,6 +1679,11 @@ function criarBotoesAcaoIP(tr, ip) {
   bProcs.innerText = '🔗 Processos';
   bProcs.title = 'Vincular ou gerenciar processos judiciais (eProc / Cautelares / Denúncia) deste IP';
   bProcs.onclick = function() { abrirModalVincularProcessosIP(ip); };
+  var bOcorr = document.createElement('button');
+  bOcorr.type = 'button'; bOcorr.className = 'btn-mini'; bOcorr.style.background = '#0f766e';
+  bOcorr.innerText = '📋 Ocorrências';
+  bOcorr.title = 'Incluir, atualizar ou excluir ocorrências (BO/RO) vinculadas a este IP';
+  bOcorr.onclick = function() { abrirModalVincularOcorrenciasIP(ip); };
   var bDil = document.createElement('button');
   bDil.type = 'button'; bDil.className = 'btn-mini'; bDil.style.background = '#7c3aed';
   bDil.innerText = '⚖️ Dilação';
@@ -1600,7 +1695,7 @@ function criarBotoesAcaoIP(tr, ip) {
   var b2 = document.createElement('button');
   b2.type = 'button'; b2.className = 'btn-mini'; b2.style.background = '#dc2626'; b2.innerText = 'Excluir';
   b2.onclick = function() { excluirItem('inqueritos', ip.id); };
-  td.appendChild(bCarga); td.appendChild(bProcs); td.appendChild(bDil); td.appendChild(b1); td.appendChild(b2);
+  td.appendChild(bCarga); td.appendChild(bProcs); td.appendChild(bOcorr); td.appendChild(bDil); td.appendChild(b1); td.appendChild(b2);
   tr.appendChild(td);
 }
 
@@ -1898,6 +1993,7 @@ function processarImportIpOficial(salvarDireto) {
   else if (ehPreso) enq = 'Comum: Réu Preso (10 dias)';
 
   var cnjsNoTexto = extrairNumerosCnjTexto(t);
+  var ocorrsNoTexto = extrairOcorrenciasTextoPainel(t);
   document.getElementById('ip-id').value = '';
   document.getElementById('ip-num').value = numIp;
   document.getElementById('ip-instauracao').value = dtInst;
@@ -1908,6 +2004,7 @@ function processarImportIpOficial(salvarDireto) {
   document.getElementById('ip-status').value = 'Em Andamento';
   if (document.getElementById('ip-responsavel') && responsavel) document.getElementById('ip-responsavel').value = responsavel;
   if (document.getElementById('ip-processo')) document.getElementById('ip-processo').value = cnjsNoTexto[0] || '';
+  if (document.getElementById('ip-ocorrencias')) document.getElementById('ip-ocorrencias').value = ocorrsNoTexto.join(', ');
   calcularPrazoAuto();
   fecharModalPainel('modal-import-ip');
   if (salvarDireto && numIp) {
@@ -2325,6 +2422,33 @@ async function salvarCumprimentoOcorrencia() {
   }
 }
 </script>
+
+  <!-- MODAL VINCULAR OCORRÊNCIAS AO IP -->
+  <div id="modal-vincular-ip-ocorrencias" class="no-print" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.72); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; color:#0f172a; border-radius:10px; max-width:720px; width:100%; padding:18px; max-height:92vh; overflow-y:auto; box-shadow:0 12px 30px rgba(0,0,0,0.35);">
+      <h3 style="margin:0 0 6px 0; color:#0f766e;">📋 Ocorrências (BO / RO) Vinculadas ao IP</h3>
+      <p id="lbl-vinc-ocorr-ip-info" style="font-size:12.5px; color:#475569; margin:0 0 10px 0;"></p>
+      <input type="hidden" id="vinc-ocorr-ip-id">
+      <input type="hidden" id="vinc-ocorr-ip-num">
+
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px; margin-bottom:10px;">
+        <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">➕ Incluir Nova Ocorrência (ou colar texto do SPJ):</label>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+          <input type="text" id="vinc-ocorr-nova-num" placeholder="Nº da Ocorrência (ex: 1234/2026 ou 4521/2026/150701)" style="flex:1; min-width:220px;">
+          <input type="text" id="vinc-ocorr-nova-obs" placeholder="Motivo / Obs (opcional: Ex: Fato principal, Aditamento)" style="flex:1; min-width:200px;">
+          <button type="button" class="btn btn-azul" onclick="adicionarOcorrenciaModalIP()">➕ Incluir</button>
+        </div>
+        <small style="font-size:11px; color:#64748b;">Dica: você pode digitar o número direto ou colar vários números separados por vírgula / texto copiado do SPJ.</small>
+      </div>
+
+      <div id="lista-ocorrs-modal-ip" style="max-height:260px; overflow-y:auto; margin-bottom:12px;"></div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn btn-cinza" onclick="fecharModalPainel('modal-vincular-ip-ocorrencias')">Cancelar</button>
+        <button type="button" class="btn btn-verde" onclick="salvarVinculosOcorrenciasModalIP()">💾 Salvar Ocorrências no IP</button>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL VINCULAR PROCESSOS AO IP -->
   <div id="modal-vincular-ip-processos" class="no-print" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.72); z-index:9999; align-items:center; justify-content:center; padding:16px;">
@@ -2767,6 +2891,90 @@ function renderizarProcessos() {
 
   var lbl = document.getElementById('lbl-resumo-filtro-proc');
   if (lbl) lbl.textContent = lista.length + ' processo(s) cadastrado(s)';
+}
+
+var _modalOcorrsIpLista = [];
+function abrirModalVincularOcorrenciasIP(ip) {
+  document.getElementById('vinc-ocorr-ip-id').value = ip.id || '';
+  document.getElementById('vinc-ocorr-ip-num').value = ip.numero_ip || '';
+  document.getElementById('lbl-vinc-ocorr-ip-info').textContent = 'IP nº ' + (ip.numero_ip || '-') + (ip.indiciado ? ' • Investigado: ' + ip.indiciado : '');
+  document.getElementById('vinc-ocorr-nova-num').value = '';
+  document.getElementById('vinc-ocorr-nova-obs').value = '';
+  _modalOcorrsIpLista = obterOcorrenciasDoIP(ip).map(function(o){
+    return { numero: o.numero, observacao: o.observacao || '' };
+  });
+  renderizarListaOcorrModalIP();
+  document.getElementById('modal-vincular-ip-ocorrencias').style.display = 'flex';
+}
+
+function adicionarOcorrenciaModalIP() {
+  var raw = (document.getElementById('vinc-ocorr-nova-num').value || '').trim();
+  var obs = (document.getElementById('vinc-ocorr-nova-obs').value || '').trim();
+  if (!raw) return;
+  var extraidas = extrairOcorrenciasTextoPainel(raw);
+  var itens = extraidas.length ? extraidas : raw.split(/[,;\n]+/).map(function(s){ return s.trim(); }).filter(Boolean);
+  itens.forEach(function(num) {
+    if (!_modalOcorrsIpLista.some(function(x){ return x.numero.toLowerCase() === num.toLowerCase(); })) {
+      _modalOcorrsIpLista.push({ numero: num, observacao: obs });
+    }
+  });
+  document.getElementById('vinc-ocorr-nova-num').value = '';
+  document.getElementById('vinc-ocorr-nova-obs').value = '';
+  renderizarListaOcorrModalIP();
+}
+
+function renderizarListaOcorrModalIP() {
+  var box = document.getElementById('lista-ocorrs-modal-ip');
+  if (!box) return;
+  if (!_modalOcorrsIpLista.length) {
+    box.innerHTML = '<div style="font-size:12px;color:#64748b;padding:8px;border:1px dashed #cbd5e1;border-radius:6px;">Nenhuma ocorrência vinculada a este IP ainda.</div>';
+    return;
+  }
+  box.innerHTML = _modalOcorrsIpLista.map(function(o, idx) {
+    var numEsc = String(o.numero || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    var obsEsc = String(o.observacao || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    var bg = idx === 0 && _modalOcorrsIpLista.length > 1 ? '#f0fdf4' : '#fff';
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:6px;background:' + bg + ';">' +
+      '<div style="display:flex;gap:6px;flex:1;min-width:260px;flex-wrap:wrap;">' +
+        '<input type="text" value="' + numEsc + '" placeholder="Nº da Ocorrência" oninput="_modalOcorrsIpLista[' + idx + '].numero=this.value" style="flex:1;min-width:140px;font-weight:700;padding:4px 7px;">' +
+        '<input type="text" value="' + obsEsc + '" placeholder="Observação / Aditamento" oninput="_modalOcorrsIpLista[' + idx + '].observacao=this.value" style="flex:1;min-width:140px;padding:4px 7px;">' +
+      '</div>' +
+      '<div style="display:flex;gap:5px;">' +
+        (idx > 0 ? '<button type="button" class="btn-mini" style="background:#0369a1;" onclick="definirPrincipalOcorrModalIP(' + idx + ')">★ Principal</button>' : (_modalOcorrsIpLista.length > 1 ? '<span style="background:#e0f2fe;color:#0369a1;padding:3px 6px;border-radius:4px;font-size:10.5px;font-weight:700;">★ Principal</span>' : '')) +
+        '<button type="button" class="btn-mini" style="background:#dc2626;" onclick="removerOcorrModalIP(' + idx + ')">Excluir</button>' +
+      '</div></div>';
+  }).join('');
+}
+
+function definirPrincipalOcorrModalIP(idx) {
+  if (idx <= 0 || idx >= _modalOcorrsIpLista.length) return;
+  var item = _modalOcorrsIpLista.splice(idx, 1)[0];
+  _modalOcorrsIpLista.unshift(item);
+  renderizarListaOcorrModalIP();
+}
+
+function removerOcorrModalIP(idx) {
+  _modalOcorrsIpLista.splice(idx, 1);
+  renderizarListaOcorrModalIP();
+}
+
+function salvarVinculosOcorrenciasModalIP() {
+  var listaLimpa = _modalOcorrsIpLista
+    .map(function(o){ return { numero: String(o.numero || '').trim(), observacao: String(o.observacao || '').trim() }; })
+    .filter(function(o){ return o.numero !== ''; });
+  var payload = {
+    ip_id: document.getElementById('vinc-ocorr-ip-id').value || null,
+    numero_ip: document.getElementById('vinc-ocorr-ip-num').value || '',
+    ocorrencias: listaLimpa
+  };
+  fetch('/api/ip/vincular-ocorrencias', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  }).then(function() {
+    fecharModalPainel('modal-vincular-ip-ocorrencias');
+    carregarTudo();
+  }).catch(function(e){ alert('Erro ao salvar ocorrências: ' + e.message); });
 }
 
 var _modalProcsIpLista = [];
