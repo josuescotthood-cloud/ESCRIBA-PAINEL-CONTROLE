@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.31",
+  "versao": "1.0.32",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Exportacao em PDF dedicada para graficos (botao PDF Graficos) e inclusao automatica dos graficos com quebra de pagina organizada no PDF (Exportar Tudo)."
+  "notas": "v1.0.32: Cabecalho institucional repetido em todas as paginas do PDF dos graficos, sem pagina so com cabecalho e sem pagina em branco."
 }
