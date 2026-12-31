@@ -1,5 +1,5 @@
 {
-  "versao": "1.0.28",
+  "versao": "1.0.31",
   "html": "index.html",
   "servidor": "servidor_controle.pyw",
   "arquivos": [
@@ -8,5 +8,5 @@
     "versao.json",
     "icon-192.png"
   ],
-  "notas": "Ordenacao com criticos/vencidos no topo e demais por numeroIP/ano (mais novo ao mais antigo), botoes rapidos na linha do IP, filtro de situacao, resumo de carga por policial no Dashboard e aviso ao registrar prisao."
+  "notas": "Exportacao em PDF dedicada para graficos (botao PDF Graficos) e inclusao automatica dos graficos com quebra de pagina organizada no PDF (Exportar Tudo)."
 }

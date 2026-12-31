@@ -68,7 +68,42 @@ tr:nth-child(even) { background: #f8fafc; }
 .prazo-vencido { background: #fee2e2; color: #991b1b; }
 .prazo-tramitando { background: #e0f2fe; color: #0369a1; }
 .grid-dash { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; }
-.box-chart { border: 1px solid #cbd5e1; padding: 12px; border-radius: 6px; background: #fff; }
+@media (max-width: 780px) { .grid-dash { grid-template-columns: 1fr; } }
+.box-chart { border: 1px solid #cbd5e1; padding: 14px; border-radius: 8px; background: #fff; }
+.box-chart-mensal { border: 1px solid #cbd5e1; padding: 14px 16px; border-radius: 8px; background: #fff; margin-top: 16px; }
+.graf-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.graf-header h3 { margin: 0; font-size: 14.5px; color: #1a365d; }
+.graf-controles { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.graf-controles select { width: auto; padding: 5px 8px; font-size: 12px; font-weight: 600; border-radius: 5px; border: 1px solid #cbd5e1; background: #f8fafc; }
+.graf-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.graf-kpi-item { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #1a365d; border-radius: 6px; padding: 7px 10px; font-size: 11.5px; }
+.graf-kpi-item.caut { border-left-color: #107c41; }
+.graf-kpi-item.pico-caut { border-left-color: #059669; background: #ecfdf5; }
+.graf-kpi-item.pico-pris { border-left-color: #1d4ed8; background: #eff6ff; }
+.graf-kpi-item strong { display: block; font-size: 14px; color: #0f172a; margin-top: 2px; }
+.graf-legenda { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 11.5px; margin-bottom: 8px; color: #334155; }
+.graf-leg-dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: middle; margin-right: 4px; }
+.graf-mensal-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; align-items: end; height: 220px; padding: 26px 8px 6px 8px; background: linear-gradient(to top, #f8fafc 0%, #ffffff 100%); border: 1px solid #e2e8f0; border-radius: 8px; position: relative; overflow-x: auto; }
+.graf-mes-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; padding: 4px 2px 2px 2px; border-radius: 6px; cursor: pointer; transition: background 0.15s, transform 0.15s; position: relative; min-width: 44px; }
+.graf-mes-col:hover { background: #f1f5f9; }
+.graf-mes-col.ativo { background: #e0f2fe; outline: 2px solid #0284c7; }
+.graf-mes-col.pico-mes { background: #fefce8; }
+.graf-pico-tag { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); background: #f59e0b; color: #fff; font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 999px; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+.graf-barras-par { display: flex; align-items: flex-end; justify-content: center; gap: 3px; width: 100%; flex: 1; min-height: 0; }
+.graf-barra-wrap { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; flex: 1; max-width: 22px; }
+.graf-barra-val { font-size: 10px; font-weight: 800; line-height: 1; margin-bottom: 3px; color: #0f172a; }
+.graf-barra-val.zero { color: #cbd5e1; font-weight: 400; }
+.graf-barra { width: 100%; border-radius: 4px 4px 0 0; min-height: 2px; transition: height 0.25s ease; }
+.graf-barra.caut { background: linear-gradient(180deg, #10b981 0%, #047857 100%); }
+.graf-barra.pris { background: linear-gradient(180deg, #2563eb 0%, #1e3a8a 100%); }
+.graf-mes-lbl { font-size: 10.5px; font-weight: 700; color: #334155; margin-top: 5px; text-transform: uppercase; }
+.graf-mes-sub { font-size: 9.5px; color: #64748b; }
+.graf-detalhe-mes { margin-top: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #0284c7; border-radius: 6px; padding: 9px 12px; font-size: 12px; color: #1e293b; line-height: 1.45; }
+.graf-tipo-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 11.5px; }
+.graf-tipo-lbl { width: 135px; flex-shrink: 0; font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.graf-tipo-track { flex: 1; height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+.graf-tipo-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+.graf-tipo-num { width: 64px; text-align: right; font-weight: 700; color: #0f172a; font-size: 11px; flex-shrink: 0; }
 @media print {
       .cabecalho-print-pcrs { display: flex !important; align-items: center; gap: 14px; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 14px; }
       .cabecalho-print-pcrs img { width: 64px; height: 64px; object-fit: contain; }
@@ -80,7 +115,21 @@ tr:nth-child(even) { background: #f8fafc; }
   th { background: #222 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body.modo-semana th.col-acumulado,
   body.modo-semana td.col-acumulado,
-  body.modo-semana tr.linha-acumulado { display: none !important; }
+  body.modo-semana tr.linha-acumulado,
+  body.modo-semana .painel-graficos-print { display: none !important; }
+  body.modo-graficos #aba-ips,
+  body.modo-graficos #aba-caut,
+  body.modo-graficos #aba-pris,
+  body.modo-graficos #aba-proc,
+  body.modo-graficos #aba-dash > *:not(.painel-graficos-print) { display: none !important; }
+  .painel-graficos-print { break-before: page; page-break-before: always; break-inside: avoid; page-break-inside: avoid; }
+  body.modo-graficos .painel-graficos-print { break-before: auto; page-break-before: auto; margin-top: 6px; }
+  .box-chart-mensal, .box-chart, .grid-dash { break-inside: avoid; page-break-inside: avoid; }
+  #graf-print-resumo { display: inline-block !important; }
+  .graf-barra, .graf-barra.caut, .graf-barra.pris, .graf-pico-tag, .graf-tipo-fill, .graf-tipo-track, .graf-kpi-item, .graf-mes-col.pico-mes, .graf-leg-dot {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   @page { size: A4 landscape; margin: 8mm; }
 }
 </style>
@@ -96,7 +145,6 @@ tr:nth-child(even) { background: #f8fafc; }
       <div>
         <h1>Polícia Civil - Rio Grande do Sul</h1>
         <p>Delegacia de Polícia — Controle Cartorário, IPs, Cautelares e Estatístico</p>
-        <small style="display:block; margin-top:3px; font-size:11px; color:#fbbf24; font-weight:600;">ESCRIBA — Painel de Controle v1.0.26 • Desenvolvido por Escrivão Josué Scott Hood Fernandes (PCRS)</small>
       </div>
     </div>
     <div class="ciclo-badge">
@@ -144,7 +192,8 @@ tr:nth-child(even) { background: #f8fafc; }
           <strong style="font-size:11px; color:#166534;">EXPORTAR TUDO:</strong>
           <button type="button" class="btn btn-verde" style="padding:5px 9px; font-size:11px;" onclick="exportarDados('tudo', 'xls')">Excel (.XLS)</button>
           <button type="button" class="btn" style="padding:5px 9px; font-size:11px; background:#0284c7;" onclick="exportarDados('tudo', 'csv')">CSV</button>
-          <button type="button" class="btn" style="padding:5px 9px; font-size:11px; background:#1e293b;" onclick="imprimirRelatorio('tudo')">PDF</button>
+          <button type="button" class="btn" style="padding:5px 9px; font-size:11px; background:#1e293b;" onclick="imprimirRelatorio('tudo')" title="Exportar em PDF tabelas completas + gráficos">PDF</button>
+          <button type="button" class="btn" style="padding:5px 9px; font-size:11px; background:#0f766e;" onclick="imprimirRelatorio('graficos')" title="Exportar em PDF somente os gráficos do Dashboard">📊 PDF Gráficos</button>
         </div>
       </div>
     </div>
@@ -284,9 +333,44 @@ tr:nth-child(even) { background: #f8fafc; }
       </thead>
       <tbody id="tb-resumo-caut"></tbody>
     </table>
-    <div class="grid-dash no-print">
-      <div class="box-chart"><canvas id="graficoPrisoes" height="160"></canvas></div>
-      <div class="box-chart"><canvas id="graficoCautelares" height="160"></canvas></div>
+    <div class="painel-graficos-print">
+    <div class="box-chart-mensal">
+      <div class="graf-header">
+        <div>
+          <h3>📊 Evolução Mensal de Cautelares e Prisões (Mês a Mês no Ano)</h3>
+          <small style="color:#475569; font-size:11.5px;">Visualize em quais meses houve maior concentração de medidas cautelares e prisões. <span class="no-print">Clique em qualquer mês para ver o detalhamento por tipo.</span></small>
+        </div>
+        <span id="graf-print-resumo" style="display:none; font-size:11.5px; font-weight:700; color:#1e3a8a; background:#eff6ff; border:1px solid #bfdbfe; padding:3px 8px; border-radius:4px;"></span>
+        <div class="graf-controles no-print">
+          <label for="graf-ano-select" style="font-size:11.5px; font-weight:700; margin:0;">Ano:</label>
+          <select id="graf-ano-select" onchange="renderizarGraficoMensal()"></select>
+          <select id="graf-modo-select" onchange="renderizarGraficoMensal()">
+            <option value="ambos">Cautelares + Prisões</option>
+            <option value="cautelares">Somente Cautelares</option>
+            <option value="prisoes">Somente Prisões</option>
+          </select>
+          <button type="button" class="btn" style="padding:5px 10px; font-size:11px; background:#0f766e;" onclick="imprimirRelatorio('graficos')" title="Exportar em PDF somente os gráficos">📊 PDF Gráficos</button>
+        </div>
+      </div>
+      <div class="graf-kpi-row" id="graf-mensal-kpis"></div>
+      <div class="graf-legenda">
+        <span><span class="graf-leg-dot" style="background:#059669;"></span>Medidas Cautelares (Pedidos/Registros)</span>
+        <span><span class="graf-leg-dot" style="background:#1e3a8a;"></span>Prisões Realizadas</span>
+        <span><span class="graf-leg-dot" style="background:#f59e0b;"></span>Mês(es) de Pico no Ano</span>
+      </div>
+      <div class="graf-mensal-grid" id="graf-mensal-container"></div>
+      <div class="graf-detalhe-mes" id="graf-mensal-detalhe">Clique em um mês acima para visualizar a distribuição detalhada por tipo de cautelar e prisão.</div>
+    </div>
+    <div class="grid-dash">
+      <div class="box-chart">
+        <h4 style="margin:0 0 10px 0; font-size:13px; color:#1a365d;">🚔 Prisões Realizadas por Tipo (Ano Selecionado)</h4>
+        <div id="graf-tipos-prisoes"></div>
+      </div>
+      <div class="box-chart">
+        <h4 style="margin:0 0 10px 0; font-size:13px; color:#047857;">⚖️ Medidas Cautelares e Sigilos por Tipo (Ano Selecionado)</h4>
+        <div id="graf-tipos-cautelares"></div>
+      </div>
+    </div>
     </div>
   </div>
   <div id="aba-ips" class="secao">
@@ -592,7 +676,7 @@ tr:nth-child(even) { background: #f8fafc; }
   </div>
 
 <footer class="no-print" style="text-align:center; padding:14px 16px 20px; font-size:11.5px; color:#475569; border-top:1px solid #cbd5e1; margin-top:18px; line-height:1.55;">
-    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.26</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
+    <div><strong>ESCRIBA — Painel de Controle (Mandados / IPs / Cautelares) v1.0.31</strong> — Desenvolvido por <strong>Escrivão Josué Scott Hood Fernandes</strong> (Polícia Civil RS) • 📱 WhatsApp: <strong>(53) 99927-9492</strong></div>
     <div style="font-size:10.5px; color:#64748b; margin-top:2px;">© 2026 — Todos os direitos reservados (Lei nº 9.609/1998 e Lei nº 9.610/1998). Uso institucional e pessoal autorizado.</div>
   </footer>
 </div>
@@ -1768,24 +1852,247 @@ function atualizarStatusCautelarRapido(c, novoStatus) {
   });
 }
 
+var NOMES_MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+var NOMES_MESES_COMPLETOS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+var _grafMesSelecionado = -1;
+
+function extrairAnoMesRegistro(dataStr) {
+  var s = String(dataStr || '').trim();
+  if (!s) return null;
+  var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) {
+    var ano = parseInt(m[1], 10);
+    var mes = parseInt(m[2], 10) - 1;
+    if (ano >= 2000 && mes >= 0 && mes <= 11) return { ano: ano, mes: mes };
+  }
+  var d = new Date(s);
+  if (!isNaN(d.getTime())) return { ano: d.getFullYear(), mes: d.getMonth() };
+  return null;
+}
+
+function popularSelectAnoGrafico() {
+  var sel = document.getElementById('graf-ano-select');
+  if (!sel) return new Date().getFullYear();
+  var anoAtual = new Date().getFullYear();
+  var anosSet = {};
+  anosSet[anoAtual] = true;
+  (dadosGlobais.cautelares || []).forEach(function(c) {
+    var am = extrairAnoMesRegistro(c.data_registro || c.data_peticao);
+    if (am) anosSet[am.ano] = true;
+  });
+  (dadosGlobais.prisoes || []).forEach(function(p) {
+    var am = extrairAnoMesRegistro(p.data_hora);
+    if (am) anosSet[am.ano] = true;
+  });
+  var anos = Object.keys(anosSet).map(function(a) { return parseInt(a, 10); }).sort(function(a, b) { return b - a; });
+  var valAntes = parseInt(sel.value, 10);
+  sel.innerHTML = anos.map(function(a) { return '<option value="' + a + '">' + a + '</option>'; }).join('');
+  if (valAntes && anosSet[valAntes]) sel.value = String(valAntes);
+  else sel.value = String(anoAtual);
+  return parseInt(sel.value, 10) || anoAtual;
+}
+
+function agregarDadosMensaisAno(ano) {
+  var meses = [];
+  for (var i = 0; i < 12; i++) {
+    meses.push({ mes: i, cautelares: 0, prisoes: 0, tiposCaut: {}, tiposPris: {} });
+  }
+  var porTipoCaut = {};
+  var porTipoPris = {};
+  TIPOS_CAUTELAR.forEach(function(t) { porTipoCaut[t] = 0; });
+  TIPOS_PRISAO.forEach(function(t) { porTipoPris[t] = 0; });
+
+  (dadosGlobais.cautelares || []).forEach(function(c) {
+    var am = extrairAnoMesRegistro(c.data_registro || c.data_peticao);
+    if (!am || am.ano !== ano) return;
+    var bucket = meses[am.mes];
+    bucket.cautelares++;
+    var tp = c.tipo || 'Outros';
+    bucket.tiposCaut[tp] = (bucket.tiposCaut[tp] || 0) + 1;
+    porTipoCaut[tp] = (porTipoCaut[tp] || 0) + 1;
+  });
+
+  (dadosGlobais.prisoes || []).forEach(function(p) {
+    var am = extrairAnoMesRegistro(p.data_hora);
+    if (!am || am.ano !== ano) return;
+    var bucket = meses[am.mes];
+    bucket.prisoes++;
+    var tp = p.tipo_prisao || 'Outros';
+    bucket.tiposPris[tp] = (bucket.tiposPris[tp] || 0) + 1;
+    porTipoPris[tp] = (porTipoPris[tp] || 0) + 1;
+  });
+
+  return { ano: ano, meses: meses, porTipoCaut: porTipoCaut, porTipoPris: porTipoPris };
+}
+
+function renderizarBarrasTipoSimples(containerId, itens, cor) {
+  var el = document.getElementById(containerId);
+  if (!el) return;
+  var total = itens.reduce(function(acc, it) { return acc + it.valor; }, 0);
+  var maxVal = itens.reduce(function(mx, it) { return it.valor > mx ? it.valor : mx; }, 0);
+  el.innerHTML = itens.map(function(it) {
+    var pctMax = maxVal > 0 ? Math.round((it.valor / maxVal) * 100) : 0;
+    var pctTot = total > 0 ? Math.round((it.valor / total) * 100) : 0;
+    return '<div class="graf-tipo-row">' +
+      '<span class="graf-tipo-lbl" title="' + it.label.replace(/"/g, '&quot;') + '">' + it.label.replace(/</g, '&lt;') + '</span>' +
+      '<div class="graf-tipo-track"><div class="graf-tipo-fill" style="width:' + pctMax + '%; background:' + cor + ';"></div></div>' +
+      '<span class="graf-tipo-num">' + it.valor + ' <small style="color:#64748b;font-weight:500;">(' + pctTot + '%)</small></span>' +
+    '</div>';
+  }).join('');
+}
+
+function atualizarDetalheMesGrafico(agg, mesIdx) {
+  var det = document.getElementById('graf-mensal-detalhe');
+  if (!det) return;
+  var totCaut = agg.meses.reduce(function(s, m) { return s + m.cautelares; }, 0);
+  var totPris = agg.meses.reduce(function(s, m) { return s + m.prisoes; }, 0);
+  if (mesIdx < 0 || mesIdx > 11) {
+    var maxC = Math.max.apply(null, agg.meses.map(function(m) { return m.cautelares; }));
+    var maxP = Math.max.apply(null, agg.meses.map(function(m) { return m.prisoes; }));
+    var picosC = maxC > 0 ? agg.meses.filter(function(m) { return m.cautelares === maxC; }).map(function(m) { return NOMES_MESES_COMPLETOS[m.mes]; }).join(', ') : 'Nenhum';
+    var picosP = maxP > 0 ? agg.meses.filter(function(m) { return m.prisoes === maxP; }).map(function(m) { return NOMES_MESES_COMPLETOS[m.mes]; }).join(', ') : 'Nenhum';
+    det.innerHTML = '<strong>💡 Resumo Educativo (' + agg.ano + '):</strong> Ao longo de ' + agg.ano + ', foram registradas <strong>' + totCaut + '</strong> medida(s) cautelar(es) e <strong>' + totPris + '</strong> prisão(ões). ' +
+      (maxC > 0 ? 'O maior volume de cautelares ocorreu em <strong>' + picosC + ' (' + maxC + ')</strong>. ' : '') +
+      (maxP > 0 ? 'O maior volume de prisões ocorreu em <strong>' + picosP + ' (' + maxP + ')</strong>. ' : '') +
+      'Clique em qualquer mês acima para ver a composição exata daquele mês.';
+    return;
+  }
+  var m = agg.meses[mesIdx];
+  var pctC = totCaut > 0 ? Math.round((m.cautelares / totCaut) * 100) : 0;
+  var pctP = totPris > 0 ? Math.round((m.prisoes / totPris) * 100) : 0;
+  var descC = Object.keys(m.tiposCaut).sort(function(a, b) { return m.tiposCaut[b] - m.tiposCaut[a]; })
+    .map(function(k) { return m.tiposCaut[k] + ' ' + k; }).join(' • ');
+  var descP = Object.keys(m.tiposPris).sort(function(a, b) { return m.tiposPris[b] - m.tiposPris[a]; })
+    .map(function(k) { return m.tiposPris[k] + ' ' + k; }).join(' • ');
+  det.innerHTML = '<strong>📅 ' + NOMES_MESES_COMPLETOS[mesIdx] + ' de ' + agg.ano + ':</strong> ' +
+    '<span style="color:#047857; font-weight:700;">' + m.cautelares + ' Cautelar(es)</span>' + (totCaut > 0 ? ' (' + pctC + '% do ano)' : '') +
+    (descC ? ' [' + descC.replace(/</g, '&lt;') + ']' : '') +
+    ' &nbsp;|&nbsp; ' +
+    '<span style="color:#1e3a8a; font-weight:700;">' + m.prisoes + ' Prisão(ões)</span>' + (totPris > 0 ? ' (' + pctP + '% do ano)' : '') +
+    (descP ? ' [' + descP.replace(/</g, '&lt;') + ']' : '') + '.';
+}
+
+function renderizarGraficoMensal() {
+  var ano = popularSelectAnoGrafico();
+  var modoEl = document.getElementById('graf-modo-select');
+  var modo = modoEl ? modoEl.value : 'ambos';
+  var agg = agregarDadosMensaisAno(ano);
+  var elPrintRes = document.getElementById('graf-print-resumo');
+  if (elPrintRes) {
+    var mapModo = { ambos: 'Cautelares + Prisões', cautelares: 'Somente Cautelares', prisoes: 'Somente Prisões' };
+    elPrintRes.textContent = 'Ano: ' + ano + ' • ' + (mapModo[modo] || 'Cautelares + Prisões');
+  }
+
+  var totCaut = 0, totPris = 0, maxC = 0, maxP = 0, maxGeral = 0;
+  agg.meses.forEach(function(m) {
+    totCaut += m.cautelares;
+    totPris += m.prisoes;
+    if (m.cautelares > maxC) maxC = m.cautelares;
+    if (m.prisoes > maxP) maxP = m.prisoes;
+    if (modo === 'cautelares' && m.cautelares > maxGeral) maxGeral = m.cautelares;
+    else if (modo === 'prisoes' && m.prisoes > maxGeral) maxGeral = m.prisoes;
+    else if (modo === 'ambos') {
+      if (m.cautelares > maxGeral) maxGeral = m.cautelares;
+      if (m.prisoes > maxGeral) maxGeral = m.prisoes;
+    }
+  });
+  if (maxGeral < 1) maxGeral = 1;
+
+  var picoCautNomes = maxC > 0 ? agg.meses.filter(function(m) { return m.cautelares === maxC; }).map(function(m) { return NOMES_MESES_CURTOS[m.mes]; }).join(', ') : '—';
+  var picoPrisNomes = maxP > 0 ? agg.meses.filter(function(m) { return m.prisoes === maxP; }).map(function(m) { return NOMES_MESES_CURTOS[m.mes]; }).join(', ') : '—';
+
+  var kpiEl = document.getElementById('graf-mensal-kpis');
+  if (kpiEl) {
+    kpiEl.innerHTML =
+      '<div class="graf-kpi-item caut"><span>Total de Cautelares (' + ano + ')</span><strong>' + totCaut + ' <small style="font-weight:500;color:#475569;">(média ' + (totCaut / 12).toFixed(1) + '/mês)</small></strong></div>' +
+      '<div class="graf-kpi-item"><span>Total de Prisões (' + ano + ')</span><strong>' + totPris + ' <small style="font-weight:500;color:#475569;">(média ' + (totPris / 12).toFixed(1) + '/mês)</small></strong></div>' +
+      '<div class="graf-kpi-item pico-caut"><span>🏆 Pico de Cautelares</span><strong>' + picoCautNomes + (maxC > 0 ? ' (' + maxC + ')' : '') + '</strong></div>' +
+      '<div class="graf-kpi-item pico-pris"><span>🚨 Pico de Prisões</span><strong>' + picoPrisNomes + (maxP > 0 ? ' (' + maxP + ')' : '') + '</strong></div>';
+  }
+
+  var cont = document.getElementById('graf-mensal-container');
+  if (cont) {
+    cont.innerHTML = '';
+    agg.meses.forEach(function(m) {
+      var ehPicoC = maxC > 0 && m.cautelares === maxC && modo !== 'prisoes';
+      var ehPicoP = maxP > 0 && m.prisoes === maxP && modo !== 'cautelares';
+      var ehPico = ehPicoC || ehPicoP;
+
+      var col = document.createElement('div');
+      col.className = 'graf-mes-col' + (ehPico ? ' pico-mes' : '') + (_grafMesSelecionado === m.mes ? ' ativo' : '');
+      col.title = NOMES_MESES_COMPLETOS[m.mes] + '/' + ano + ': ' + m.cautelares + ' cautelar(es), ' + m.prisoes + ' prisão(ões)';
+      col.onclick = function() {
+        _grafMesSelecionado = (_grafMesSelecionado === m.mes) ? -1 : m.mes;
+        renderizarGraficoMensal();
+      };
+
+      if (ehPico) {
+        var tag = document.createElement('span');
+        tag.className = 'graf-pico-tag';
+        tag.textContent = (ehPicoC && ehPicoP) ? '★ Pico Geral' : (ehPicoC ? '★ Pico Caut.' : '★ Pico Pris.');
+        col.appendChild(tag);
+      }
+
+      var par = document.createElement('div');
+      par.className = 'graf-barras-par';
+
+      if (modo === 'ambos' || modo === 'cautelares') {
+        var hC = m.cautelares > 0 ? Math.max(8, Math.round((m.cautelares / maxGeral) * 100)) : 2;
+        var wC = document.createElement('div');
+        wC.className = 'graf-barra-wrap';
+        wC.innerHTML = '<span class="graf-barra-val' + (m.cautelares === 0 ? ' zero' : '') + '">' + m.cautelares + '</span>' +
+          '<div class="graf-barra caut" style="height:' + hC + '%;"></div>';
+        par.appendChild(wC);
+      }
+
+      if (modo === 'ambos' || modo === 'prisoes') {
+        var hP = m.prisoes > 0 ? Math.max(8, Math.round((m.prisoes / maxGeral) * 100)) : 2;
+        var wP = document.createElement('div');
+        wP.className = 'graf-barra-wrap';
+        wP.innerHTML = '<span class="graf-barra-val' + (m.prisoes === 0 ? ' zero' : '') + '">' + m.prisoes + '</span>' +
+          '<div class="graf-barra pris" style="height:' + hP + '%;"></div>';
+        par.appendChild(wP);
+      }
+
+      col.appendChild(par);
+
+      var lbl = document.createElement('div');
+      lbl.className = 'graf-mes-lbl';
+      lbl.textContent = NOMES_MESES_CURTOS[m.mes];
+      col.appendChild(lbl);
+
+      var sub = document.createElement('div');
+      sub.className = 'graf-mes-sub';
+      sub.textContent = (m.cautelares + m.prisoes) > 0 ? (m.cautelares + 'c / ' + m.prisoes + 'p') : '—';
+      col.appendChild(sub);
+
+      cont.appendChild(col);
+    });
+  }
+
+  atualizarDetalheMesGrafico(agg, _grafMesSelecionado);
+
+  var itensPris = TIPOS_PRISAO.map(function(t) { return { label: t, valor: agg.porTipoPris[t] || 0 }; });
+  renderizarBarrasTipoSimples('graf-tipos-prisoes', itensPris, 'linear-gradient(90deg, #2563eb, #1e3a8a)');
+
+  var itensCaut = [
+    { label: 'Busca e Apreensão', valor: agg.porTipoCaut['Busca e Apreensão'] || 0 },
+    { label: 'Prisão Preventiva', valor: agg.porTipoCaut['Prisão Preventiva'] || 0 },
+    { label: 'Prisão Temporária', valor: agg.porTipoCaut['Prisão Temporária'] || 0 },
+    { label: 'Quebra Sigilo Bancário', valor: agg.porTipoCaut['Quebra de Sigilo Bancário'] || 0 },
+    { label: 'Sequestro de Bens', valor: agg.porTipoCaut['Sequestro de Bens'] || 0 },
+    { label: 'Sigilo Telef./Telemático', valor: agg.porTipoCaut['Sigilo Telefônico / Telemático'] || 0 }
+  ];
+  renderizarBarrasTipoSimples('graf-tipos-cautelares', itensCaut, 'linear-gradient(90deg, #10b981, #047857)');
+}
+
 function desenharGraficos(dadosPris, dadosCaut) {
-  if (typeof Chart === "undefined") return;
-  if (chartPris) chartPris.destroy();
-  if (chartCaut) chartCaut.destroy();
-  chartPris = new Chart(document.getElementById('graficoPrisoes'), {
-    type: 'bar',
-    data: { labels: TIPOS_PRISAO, datasets: [{ label: 'Prisões no Ano', data: dadosPris, backgroundColor: '#1a365d' }] },
-    options: { plugins: { title: { display: true, text: 'Prisões Realizadas por Tipo (Anual)' } } }
-  });
-  chartCaut = new Chart(document.getElementById('graficoCautelares'), {
-    type: 'bar',
-    data: { labels: ['Busca', 'Prev.', 'Temp.', 'Bancário', 'Sequestro', 'Telef./Telem.'], datasets: [{ label: 'Medidas no Ano', data: dadosCaut, backgroundColor: '#107c41' }] },
-    options: { plugins: { title: { display: true, text: 'Medidas Cautelares e Quebras de Sigilo (Anual)' } } }
-  });
+  renderizarGraficoMensal();
 }
 
 window.onafterprint = function() {
   document.body.classList.remove('modo-semana');
+  document.body.classList.remove('modo-graficos');
 };
 
 function atualizarOrientacaoImpressaoA4(orient) {
@@ -1802,11 +2109,15 @@ function atualizarOrientacaoImpressaoA4(orient) {
 function imprimirRelatorio(escopo) {
   var sel = document.getElementById('sel-orientacao-a4');
   atualizarOrientacaoImpressaoA4(sel ? sel.value : 'landscape');
+  document.body.classList.remove('modo-semana');
+  document.body.classList.remove('modo-graficos');
   if (escopo === 'semana') {
     document.body.classList.add('modo-semana');
     setTimeout(function() { window.print(); }, 100);
+  } else if (escopo === 'graficos') {
+    document.body.classList.add('modo-graficos');
+    setTimeout(function() { window.print(); }, 100);
   } else {
-    document.body.classList.remove('modo-semana');
     window.print();
   }
 }
