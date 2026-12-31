@@ -66,6 +66,7 @@ tr:nth-child(even) { background: #f8fafc; }
 .prazo-ok { background: #dcfce7; color: #166534; }
 .prazo-atencao { background: #fef9c3; color: #854d0e; }
 .prazo-vencido { background: #fee2e2; color: #991b1b; }
+.prazo-tramitando { background: #e0f2fe; color: #0369a1; }
 .grid-dash { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; }
 .box-chart { border: 1px solid #cbd5e1; padding: 12px; border-radius: 6px; background: #fff; }
 @media print {
@@ -148,10 +149,34 @@ tr:nth-child(even) { background: #f8fafc; }
       </div>
     </div>
     <div class="cards-kpi">
-      <div class="kpi critico clickable" onclick="irAbaComFiltro('ips', 'Em Andamento')" title="Clique para ver os IPs em andamento/críticos"><span>IPs Críticos / Vencidos</span><strong id="kpi-ip-crit">0</strong></div>
-      <div class="kpi clickable" onclick="irAbaComFiltro('ips', '')" title="Clique para abrir a aba de Inquéritos"><span>IPs em Andamento</span><strong id="kpi-ip-total">0</strong></div>
+      <div class="kpi critico clickable" onclick="irAbaComFiltro('ips', 'Em Andamento', 'criticos')" title="Clique para ver somente os IPs críticos/vencidos"><span>IPs Críticos / Vencidos</span><strong id="kpi-ip-crit">0</strong></div>
+      <div class="kpi clickable" onclick="irAbaComFiltro('ips', 'Em Andamento', '')" title="Clique para abrir a aba de Inquéritos em Andamento"><span>IPs em Andamento</span><strong id="kpi-ip-total">0</strong></div>
       <div class="kpi sucesso clickable" onclick="irAbaComFiltro('pris', '')" title="Clique para abrir a aba de Prisões Realizadas"><span>Prisões na Semana</span><strong id="kpi-pris-sem">0</strong></div>
       <div class="kpi clickable" onclick="irAbaComFiltro('caut', '')" title="Clique para abrir a aba de Cautelares"><span>Cautelares na Semana</span><strong id="kpi-caut-sem">0</strong></div>
+    </div>
+
+    <div class="dash-monit-box no-print" style="margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <div>
+          <h2 style="margin:0; border:none; padding:0; font-size:15px; color:#1e3a8a;">👮 Carga de Inquéritos por Policial (Em Andamento)</h2>
+          <small style="color:#475569; font-size:11.5px;">Clique em qualquer policial para abrir os respectivos IPs filtrados na aba de Inquéritos.</small>
+        </div>
+        <button type="button" class="btn btn-cinza" style="padding:5px 10px; font-size:11.5px;" onclick="irAbaComFiltro('ips', 'Em Andamento', '')">📋 Ver Todos os IPs</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="margin-top:4px;">
+          <thead>
+            <tr>
+              <th>Policial Responsável (Carga)</th>
+              <th style="text-align:center;">Total em Andamento</th>
+              <th style="text-align:center;">🚨 Críticos / Vencidos</th>
+              <th style="text-align:center;">🔒 Réu Preso / Dilação</th>
+              <th style="text-align:center;">🟢 Réu Solto (Tramitando)</th>
+            </tr>
+          </thead>
+          <tbody id="tb-dash-carga-ips"></tbody>
+        </table>
+      </div>
     </div>
 
     <div class="dash-monit-box no-print">
@@ -290,7 +315,7 @@ tr:nth-child(even) { background: #f8fafc; }
         </select>
       </div>
       <div><label>Data de Início / Prisão / Recebimento:</label><input type="date" id="ip-inicio" onchange="calcularPrazoAuto()"></div>
-      <div><label>Data Limite para Remessa:</label><input type="date" id="ip-prazo"></div>
+      <div><label>Data Limite para Remessa:</label><input type="date" id="ip-prazo"><small id="dica-prazo-ip" style="display:block; margin-top:3px; font-size:10.5px; color:#0369a1;"></small></div>
       <div>
         <label>Status do IP:</label>
         <select id="ip-status">
@@ -340,6 +365,12 @@ tr:nth-child(even) { background: #f8fafc; }
           <option value="">Todos os Status</option>
           <option value="Em Andamento">Apenas Em Andamento</option>
           <option value="Relatado / Remetido">Relatado / Remetido</option>
+        </select>
+        <select id="filtro-ip-situacao" onchange="renderizarIPs()" style="min-width:175px; width:auto;">
+          <option value="">Todas as Situações</option>
+          <option value="criticos">🚨 Críticos / Vencidos</option>
+          <option value="preso">🔒 Apenas Réu Preso / Dilação</option>
+          <option value="solto">🟢 Apenas Réu Solto</option>
         </select>
         <input type="text" id="filtro-ip-texto" oninput="renderizarIPs()" placeholder="Buscar por nº IP, nº processo, ocorrência, indiciado ou fato..." style="min-width:210px; flex:1; max-width:300px;">
       </div>
@@ -726,7 +757,39 @@ function excluirItem(tabela, id) {
   }).then(function() { carregarTudo(); });
 }
 
+function ehIpReuSolto(ip) {
+  var enq = String((ip && ip.enquadramento_prazo) || '').toLowerCase();
+  return enq.indexOf('solto') !== -1 && enq.indexOf('preso') === -1;
+}
+
+function calcularDiasTramitacaoIP(ip, hojeRef) {
+  var baseStr = (ip && (ip.data_inicio || ip.data_instauracao || ip.data_prazo)) || '';
+  if (!baseStr) return null;
+  var dtBase = new Date(baseStr + "T00:00:00");
+  if (isNaN(dtBase.getTime())) return null;
+  var diff = Math.floor((hojeRef - dtBase) / 86400000);
+  return diff < 0 ? 0 : diff;
+}
+
+function atualizarDicaPrazoIP() {
+  var dica = document.getElementById('dica-prazo-ip');
+  var sel = document.getElementById('ip-prazo-tipo');
+  if (!dica || !sel) return;
+  var tipo = String(sel.value || '');
+  if (tipo.toLowerCase().indexOf('solto') !== -1) {
+    dica.style.color = '#0369a1';
+    dica.textContent = 'Réu Solto: conta apenas os dias em tramitação (sem alerta vermelho).';
+  } else if (tipo.toLowerCase().indexOf('preso') !== -1) {
+    dica.style.color = '#b45309';
+    dica.textContent = 'Réu Preso: prazo legal (CPP/Drogas) contado a partir da Data de Início / Prisão.';
+  } else {
+    dica.style.color = '#475569';
+    dica.textContent = 'Prazo judicial definido manualmente.';
+  }
+}
+
 function calcularPrazoAuto() {
+  atualizarDicaPrazoIP();
   var ini = document.getElementById('ip-inicio').value;
   var tipo = document.getElementById('ip-prazo-tipo').value;
   if (!ini) return;
@@ -958,6 +1021,7 @@ function editarIP(x) {
     document.getElementById('ip-processo-tipo').value = (pMatch && pMatch.tipo) ? pMatch.tipo : "Processo do IP";
   }
   if (document.getElementById('ip-ocorrencias')) document.getElementById('ip-ocorrencias').value = obterOcorrenciasDoIP(x).map(function(o){ return o.numero; }).join(', ');
+  atualizarDicaPrazoIP();
   destacarFormularioPainel(inpNum.closest('.grid-form'));
   setTimeout(function(){ inpNum.focus(); }, 250);
 }
@@ -1003,6 +1067,56 @@ function confirmarMudarCargaIP() {
   });
 }
 
+function extrairAnoNumeroIP(numeroIp) {
+  var s = String(numeroIp || '').trim();
+  if (!s) return { ano: 0, num: 0 };
+  var m = s.match(/(\d+)\s*[\/\-]\s*(\d{2,4})/);
+  if (m) {
+    var p1 = parseInt(m[1], 10) || 0;
+    var p2raw = m[2];
+    var p2 = parseInt(p2raw, 10) || 0;
+    if (p2raw.length === 2) {
+      return { ano: 2000 + p2, num: p1 };
+    }
+    if (m[1].length === 4 && p1 >= 1990 && p2raw.length !== 4) {
+      return { ano: p1, num: p2 };
+    }
+    return { ano: p2, num: p1 };
+  }
+  var digs = s.match(/\d+/g);
+  if (!digs || !digs.length) return { ano: 0, num: 0 };
+  if (digs.length === 1) return { ano: 0, num: parseInt(digs[0], 10) || 0 };
+  return { ano: parseInt(digs[digs.length - 1], 10) || 0, num: parseInt(digs[0], 10) || 0 };
+}
+
+function ehIpCriticoOuVencido(ip, hojeRef) {
+  if (!ip || ip.status !== 'Em Andamento') return false;
+  if (ehIpReuSolto(ip)) return false;
+  if (!ip.data_prazo) return false;
+  var dtPrazo = new Date(ip.data_prazo + 'T00:00:00');
+  if (isNaN(dtPrazo.getTime())) return false;
+  var diffDias = Math.ceil((dtPrazo - hojeRef) / 86400000);
+  return diffDias <= 5;
+}
+
+function ordenarListaIPs(lista, hojeRef) {
+  return (lista || []).slice().sort(function(a, b) {
+    var critA = ehIpCriticoOuVencido(a, hojeRef);
+    var critB = ehIpCriticoOuVencido(b, hojeRef);
+    if (critA !== critB) return critA ? -1 : 1;
+    if (critA && critB) {
+      var dA = Math.ceil((new Date(a.data_prazo + 'T00:00:00') - hojeRef) / 86400000);
+      var dB = Math.ceil((new Date(b.data_prazo + 'T00:00:00') - hojeRef) / 86400000);
+      if (dA !== dB) return dA - dB;
+    }
+    var infoA = extrairAnoNumeroIP(a.numero_ip);
+    var infoB = extrairAnoNumeroIP(b.numero_ip);
+    if (infoB.ano !== infoA.ano) return infoB.ano - infoA.ano;
+    if (infoB.num !== infoA.num) return infoB.num - infoA.num;
+    return (Number(b.id) || 0) - (Number(a.id) || 0);
+  });
+}
+
 function renderizarIPs() {
   atualizarSelectsPoliciaisIP();
   var tb = document.getElementById('tb-ips');
@@ -1012,29 +1126,42 @@ function renderizarIPs() {
 
   var fResp = (document.getElementById('filtro-ip-responsavel') && document.getElementById('filtro-ip-responsavel').value) || '';
   var fStatus = (document.getElementById('filtro-ip-status') && document.getElementById('filtro-ip-status').value) || '';
+  var fSituacao = (document.getElementById('filtro-ip-situacao') && document.getElementById('filtro-ip-situacao').value) || '';
   var fTexto = ((document.getElementById('filtro-ip-texto') && document.getElementById('filtro-ip-texto').value) || '').trim().toLowerCase();
 
-  var lista = (dadosGlobais.inqueritos || []).filter(function(ip) {
+  var listaFiltrada = (dadosGlobais.inqueritos || []).filter(function(ip) {
     var r = String(ip.responsavel || '').trim();
     if (fResp === '__sem_carga__' && r !== '') return false;
     if (fResp && fResp !== '__sem_carga__' && r.toLowerCase() !== fResp.toLowerCase()) return false;
     if (fStatus && ip.status !== fStatus) return false;
+    if (fSituacao === 'criticos' && !ehIpCriticoOuVencido(ip, hoje)) return false;
+    if (fSituacao === 'preso' && ehIpReuSolto(ip)) return false;
+    if (fSituacao === 'solto' && !ehIpReuSolto(ip)) return false;
     if (fTexto) {
       var procsDoIp = obterProcessosDoIP(ip);
       var ocorrsDoIp = obterOcorrenciasDoIP(ip);
-      var blob = [ip.numero_ip, ip.numero_processo || '', procsDoIp.map(function(x){return x.numero_processo;}).join(' '), ocorrsDoIp.map(function(o){return o.numero + ' ' + (o.observacao || '');}).join(' '), ip.indiciado, ip.natureza, ip.responsavel, ip.status].join(' ').toLowerCase();
+      var blob = [ip.numero_ip, ip.numero_processo || '', procsDoIp.map(function(x){return x.numero_processo;}).join(' '), ocorrsDoIp.map(function(o){return o.numero + ' ' + (o.observacao || '');}).join(' '), ip.indiciado, ip.natureza, ip.responsavel, ip.status, ip.enquadramento_prazo || ''].join(' ').toLowerCase();
       if (blob.indexOf(fTexto) === -1) return false;
     }
     return true;
   });
 
+  var lista = ordenarListaIPs(listaFiltrada, hoje);
+
   var qtdAnd = 0, qtdCrit = 0;
   lista.forEach(function(ip) {
+    var ehSolto = ehIpReuSolto(ip);
     var dtPrazo = new Date(ip.data_prazo + "T00:00:00");
     var diffDias = Math.ceil((dtPrazo - hoje) / 86400000);
     var badge = "";
     if (ip.status !== "Em Andamento") badge = '<span class="badge-prazo prazo-ok">Concluído</span>';
-    else {
+    else if (ehSolto) {
+      qtdAnd++;
+      var diasTram = calcularDiasTramitacaoIP(ip, hoje);
+      if (diasTram === null) badge = '<span class="badge-prazo prazo-tramitando">Em tramitação</span>';
+      else if (diasTram === 0) badge = '<span class="badge-prazo prazo-tramitando">Iniciado hoje (0 dias)</span>';
+      else badge = '<span class="badge-prazo prazo-tramitando">Tramitando há ' + diasTram + ' dia(s)</span>';
+    } else {
       qtdAnd++;
       if (diffDias <= 5) qtdCrit++;
       if (diffDias < 0) badge = '<span class="badge-prazo prazo-vencido">VENCIDO HÁ ' + Math.abs(diffDias) + ' DIA(S)</span>';
@@ -1077,7 +1204,7 @@ function renderizarIPs() {
     criarCelula(tr, ip.natureza, false);
     criarCelula(tr, respBadge, false);
     criarCelula(tr, ip.enquadramento_prazo, false);
-    criarCelula(tr, formatarDataSimples(ip.data_prazo), false);
+    criarCelula(tr, ehSolto ? '<span style="color:#64748b;font-size:11px;">Sem vencimento (Réu Solto)</span>' : formatarDataSimples(ip.data_prazo), false);
     criarCelula(tr, badge, false);
     criarCelula(tr, ip.status, false);
     criarBotoesAcaoIP(tr, ip);
@@ -1218,8 +1345,9 @@ function salvarPrisao() {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(payload)
-  }).then(function(resp) {
+  }).then(async function(resp) {
     if (!resp.ok) throw new Error("Erro ao gravar");
+    await verificarConverterIpReuSoltoAposPrisao(payload.procedimento, payload.data_hora);
     limparFormPris();
     carregarTudo();
   }).catch(function() {
@@ -1278,6 +1406,7 @@ function atualizarDashboard() {
   var anoAtual = hoje.getFullYear();
   var ipsAtivos = (dadosGlobais.inqueritos || []).filter(function(i) { return i.status === "Em Andamento"; });
   var ipsCriticos = ipsAtivos.filter(function(i) {
+    if (ehIpReuSolto(i)) return false;
     var diff = Math.ceil((new Date(i.data_prazo + "T00:00:00") - hoje) / 86400000);
     return diff <= 5;
   });
@@ -1366,23 +1495,76 @@ function atualizarDashboard() {
   criarCelula(trTotC, String(cTotRes), false).className = 'col-acumulado';
   tbCaut.appendChild(trTotC);
   document.getElementById('kpi-caut-sem').innerText = cTotPedSem;
+  renderizarResumoCargaDash(ipsAtivos, hoje);
   renderizarPainelCautelaresDash();
   desenharGraficos(dadosGraficoPris, dadosGraficoCaut);
 }
 
 var _dashCautFiltroStatus = '__pendentes__';
 
-function irAbaComFiltro(nomeAba, statusIp) {
+function renderizarResumoCargaDash(ipsAtivos, hojeRef) {
+  var tb = document.getElementById('tb-dash-carga-ips');
+  if (!tb) return;
+  tb.innerHTML = '';
+  if (!ipsAtivos || !ipsAtivos.length) {
+    var trV = document.createElement('tr');
+    trV.innerHTML = '<td colspan="5" style="text-align:center; color:#64748b; padding:10px;">Nenhum IP em andamento cadastrado.</td>';
+    tb.appendChild(trV);
+    return;
+  }
+  var mapa = {};
+  ipsAtivos.forEach(function(ip) {
+    var resp = String(ip.responsavel || '').trim();
+    var chave = resp ? resp.toLowerCase() : '__sem_carga__';
+    if (!mapa[chave]) {
+      mapa[chave] = { nome: resp || 'Sem Carga Definida', filtroResp: resp || '__sem_carga__', total: 0, criticos: 0, preso: 0, solto: 0 };
+    }
+    mapa[chave].total++;
+    if (ehIpReuSolto(ip)) {
+      mapa[chave].solto++;
+    } else {
+      mapa[chave].preso++;
+      if (ehIpCriticoOuVencido(ip, hojeRef)) mapa[chave].criticos++;
+    }
+  });
+  var lista = Object.values(mapa).sort(function(a, b) {
+    if (b.criticos !== a.criticos) return b.criticos - a.criticos;
+    if (b.preso !== a.preso) return b.preso - a.preso;
+    if (b.total !== a.total) return b.total - a.total;
+    return a.nome.localeCompare(b.nome, 'pt-BR');
+  });
+  lista.forEach(function(item) {
+    var tr = document.createElement('tr');
+    tr.style.cursor = 'pointer';
+    tr.title = 'Clique para ver os IPs de ' + item.nome;
+    tr.onclick = function() { irAbaComFiltro('ips', 'Em Andamento', '', item.filtroResp); };
+    var nomeEsc = item.nome.replace(/</g, '&lt;');
+    var critBadge = item.criticos > 0
+      ? '<span class="badge-prazo prazo-vencido">' + item.criticos + '</span>'
+      : '<span style="color:#94a3b8;">0</span>';
+    tr.innerHTML =
+      '<td><strong>' + (item.filtroResp === '__sem_carga__' ? '⚪ ' : '👮 ') + nomeEsc + '</strong></td>' +
+      '<td style="text-align:center; font-weight:700;">' + item.total + '</td>' +
+      '<td style="text-align:center;">' + critBadge + '</td>' +
+      '<td style="text-align:center; color:#b45309; font-weight:600;">' + item.preso + '</td>' +
+      '<td style="text-align:center; color:#0369a1; font-weight:600;">' + item.solto + '</td>';
+    tb.appendChild(tr);
+  });
+}
+
+function irAbaComFiltro(nomeAba, statusIp, situacaoIp, responsavelIp) {
   var idxMap = { dash: 0, ips: 1, caut: 2, pris: 3, proc: 4 };
   var btns = document.querySelectorAll('.aba-btn');
   var btn = btns[idxMap[nomeAba] || 0];
   abrirAba(nomeAba, btn);
-  if (nomeAba === 'ips' && typeof statusIp === 'string') {
-    var sel = document.getElementById('filtro-ip-status');
-    if (sel) {
-      sel.value = statusIp;
-      renderizarIPs();
-    }
+  if (nomeAba === 'ips') {
+    var selSt = document.getElementById('filtro-ip-status');
+    var selSit = document.getElementById('filtro-ip-situacao');
+    var selResp = document.getElementById('filtro-ip-responsavel');
+    if (selSt && typeof statusIp === 'string') selSt.value = statusIp;
+    if (selSit && typeof situacaoIp === 'string') selSit.value = situacaoIp;
+    if (selResp && typeof responsavelIp === 'string') selResp.value = responsavelIp;
+    renderizarIPs();
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -1668,7 +1850,33 @@ function exportarDados(escopo, formato) {
 </script>
 
   <!-- MODAL IMPORTAR IP DO SISTEMA OFICIAL -->
-  <div id="modal-mudar-carga" class="no-print" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.72); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+  <div id="modal-alterar-situacao-ip" class="no-print" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+  <div style="background:#fff; border-radius:10px; max-width:460px; width:100%; padding:18px; box-shadow:0 10px 30px rgba(0,0,0,0.3); border-top:4px solid #d97706;">
+    <h3 id="sit-ip-titulo" style="margin:0 0 6px 0; color:#0f172a; font-size:15px;">🔒 Alterar Situação do IP</h3>
+    <p id="lbl-sit-ip-info" style="margin:0 0 12px 0; font-size:12px; color:#475569;"></p>
+    <input type="hidden" id="sit-ip-id">
+    <div style="margin-bottom:10px;">
+      <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Novo Enquadramento e Prazo Legal:</label>
+      <select id="sit-ip-enq" onchange="atualizarPreviaSituacaoIP()" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px;">
+        <option value="Comum: Réu Preso (10 dias)">Comum: Réu Preso (10 dias)</option>
+        <option value="Tráfico / Drogas: Réu Preso (30 dias)">Tráfico / Drogas: Réu Preso (30 dias)</option>
+        <option value="Comum: Réu Solto (30 dias)">Comum: Réu Solto (30 dias — sem vencimento)</option>
+        <option value="Tráfico / Drogas: Réu Solto (90 dias)">Tráfico / Drogas: Réu Solto (90 dias — sem vencimento)</option>
+      </select>
+    </div>
+    <div id="sit-ip-data-wrap" style="margin-bottom:10px;">
+      <label id="sit-ip-data-lbl" style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Data da Prisão / Início do Prazo:</label>
+      <input type="date" id="sit-ip-data" onchange="atualizarPreviaSituacaoIP()" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px;">
+    </div>
+    <div id="sit-ip-previa" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:8px 10px; font-size:12px; color:#1e293b; margin-bottom:12px;"></div>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button type="button" class="btn btn-cinza" onclick="fecharModalPainel('modal-alterar-situacao-ip')">Cancelar</button>
+      <button type="button" class="btn btn-verde" onclick="confirmarAlterarSituacaoIP()">✅ Confirmar Alteração</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-mudar-carga" class="no-print" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.72); z-index:9999; align-items:center; justify-content:center; padding:16px;">
   <div style="background:#fff; border-radius:10px; max-width:480px; width:100%; padding:18px; box-shadow:0 20px 45px rgba(0,0,0,0.35);">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
       <h3 style="margin:0;">👮 Transferir Carga / Policial Responsável</h3>
@@ -1827,6 +2035,20 @@ function criarBotoesAcaoIP(tr, ip) {
   bDil.innerText = '⚖️ Dilação';
   bDil.title = 'Registrar despacho do Juiz concedendo dilação de prazo';
   bDil.onclick = function() { abrirModalDilacao(ip); };
+  var ehSolto = ehIpReuSolto(ip);
+  var bSit = document.createElement('button');
+  bSit.type = 'button'; bSit.className = 'btn-mini';
+  bSit.style.background = ehSolto ? '#d97706' : '#0369a1';
+  bSit.innerText = ehSolto ? '🔒 Réu Preso' : '🟢 Réu Solto';
+  bSit.title = ehSolto ? 'Converter este IP para Réu Preso (iniciar prazo legal)' : 'Converter este IP para Réu Solto (contar dias em tramitação)';
+  bSit.onclick = function() { abrirModalAlterarSituacaoIP(ip); };
+  var bStatus = document.createElement('button');
+  bStatus.type = 'button'; bStatus.className = 'btn-mini';
+  var emAnd = ip.status === 'Em Andamento';
+  bStatus.style.background = emAnd ? '#15803d' : '#475569';
+  bStatus.innerText = emAnd ? '✅ Relatar' : '🔄 Reabrir';
+  bStatus.title = emAnd ? 'Marcar IP como Relatado / Remetido ao Judiciário' : 'Reabrir IP para Em Andamento';
+  bStatus.onclick = function() { alternarStatusRapidoIP(ip); };
   var b1 = document.createElement('button');
   b1.type = 'button'; b1.className = 'btn-mini'; b1.style.background = '#0284c7'; b1.innerText = 'Editar';
   b1.onclick = function() { editarIP(ip); };
@@ -1835,9 +2057,166 @@ function criarBotoesAcaoIP(tr, ip) {
   b2.onclick = function() { excluirItem('inqueritos', ip.id); };
   var wrapB = document.createElement('div');
   wrapB.className = 'acoes-grid-ip';
-  wrapB.appendChild(bCarga); wrapB.appendChild(bProcs); wrapB.appendChild(bOcorr); wrapB.appendChild(bDil); wrapB.appendChild(b1); wrapB.appendChild(b2);
+  wrapB.appendChild(bSit); wrapB.appendChild(bStatus); wrapB.appendChild(bCarga); wrapB.appendChild(bProcs); wrapB.appendChild(bOcorr); wrapB.appendChild(bDil); wrapB.appendChild(b1); wrapB.appendChild(b2);
   td.appendChild(wrapB);
   tr.appendChild(td);
+}
+
+function _montarPayloadIpPreservado(ip, overrides) {
+  var base = {
+    id: ip.id,
+    numero_ip: ip.numero_ip || '',
+    data_instauracao: ip.data_instauracao || '',
+    indiciado: ip.indiciado || '',
+    natureza: ip.natureza || '',
+    enquadramento_prazo: ip.enquadramento_prazo || 'Comum: Réu Solto (30 dias)',
+    data_inicio: ip.data_inicio || '',
+    data_prazo: ip.data_prazo || '',
+    status: ip.status || 'Em Andamento',
+    responsavel: ip.responsavel || '',
+    numero_processo: ip.numero_processo || ''
+  };
+  if (overrides) {
+    Object.keys(overrides).forEach(function(k) { base[k] = overrides[k]; });
+  }
+  return base;
+}
+
+function _calcularDataLimitePorEnq(enq, dataIni) {
+  if (!dataIni) return '';
+  var dias = 30;
+  if (String(enq).indexOf('(10 dias)') !== -1) dias = 10;
+  else if (String(enq).indexOf('(30 dias)') !== -1) dias = 30;
+  else if (String(enq).indexOf('(90 dias)') !== -1) dias = 90;
+  var d = new Date(dataIni + 'T12:00:00');
+  if (isNaN(d.getTime())) return dataIni;
+  d.setDate(d.getDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+
+function abrirModalAlterarSituacaoIP(ip) {
+  if (!ip) return;
+  document.getElementById('sit-ip-id').value = ip.id;
+  var ehSolto = ehIpReuSolto(ip);
+  var ehTrafico = /tr[aá]fico|droga|11\.343/i.test(String(ip.natureza || '') + ' ' + String(ip.enquadramento_prazo || ''));
+  document.getElementById('sit-ip-titulo').textContent = ehSolto
+    ? '🔒 Converter IP para Réu Preso'
+    : '🟢 Converter IP para Réu Solto';
+  document.getElementById('lbl-sit-ip-info').textContent =
+    'IP nº ' + (ip.numero_ip || '-') + (ip.indiciado ? ' • Investigado: ' + ip.indiciado : '');
+  var sel = document.getElementById('sit-ip-enq');
+  if (ehSolto) {
+    sel.value = ehTrafico ? 'Tráfico / Drogas: Réu Preso (30 dias)' : 'Comum: Réu Preso (10 dias)';
+  } else {
+    sel.value = ehTrafico ? 'Tráfico / Drogas: Réu Solto (90 dias)' : 'Comum: Réu Solto (30 dias)';
+  }
+  var hojeISO = new Date().toISOString().slice(0, 10);
+  document.getElementById('sit-ip-data').value = ehSolto ? hojeISO : (ip.data_inicio || ip.data_instauracao || hojeISO);
+  atualizarPreviaSituacaoIP();
+  document.getElementById('modal-alterar-situacao-ip').style.display = 'flex';
+}
+
+function atualizarPreviaSituacaoIP() {
+  var enq = document.getElementById('sit-ip-enq').value;
+  var dataIni = document.getElementById('sit-ip-data').value;
+  var lblData = document.getElementById('sit-ip-data-lbl');
+  var prev = document.getElementById('sit-ip-previa');
+  var vaiParaSolto = enq.toLowerCase().indexOf('solto') !== -1;
+  if (lblData) {
+    lblData.textContent = vaiParaSolto
+      ? 'Data de Início / Instauração (base dos dias em tramitação):'
+      : 'Data da Prisão / Início do Prazo Legal:';
+  }
+  if (!prev) return;
+  if (vaiParaSolto) {
+    prev.innerHTML = '🟢 <strong>Réu Solto:</strong> o IP deixará de ficar vermelho/vencido e passará a contar apenas os dias em tramitação.';
+  } else {
+    var dtLim = _calcularDataLimitePorEnq(enq, dataIni);
+    prev.innerHTML = '🔒 <strong>Réu Preso:</strong> nova data limite legal será <strong>' + (dtLim ? formatarDataSimples(dtLim) : '-') + '</strong>.';
+  }
+}
+
+function confirmarAlterarSituacaoIP() {
+  var id = document.getElementById('sit-ip-id').value;
+  var ip = (dadosGlobais.inqueritos || []).find(function(x) { return String(x.id) === String(id); });
+  if (!ip) return fecharModalPainel('modal-alterar-situacao-ip');
+  var enq = document.getElementById('sit-ip-enq').value;
+  var dataIni = document.getElementById('sit-ip-data').value || new Date().toISOString().slice(0, 10);
+  var novaDataPrazo = _calcularDataLimitePorEnq(enq, dataIni);
+  var payload = _montarPayloadIpPreservado(ip, {
+    enquadramento_prazo: enq,
+    data_inicio: dataIni,
+    data_prazo: novaDataPrazo
+  });
+  fetch('/api/ip/salvar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function(r) {
+    if (!r.ok) throw new Error('Falha ao atualizar situação do IP');
+    fecharModalPainel('modal-alterar-situacao-ip');
+    carregarTudo();
+  }).catch(function(e) {
+    alert('Erro ao alterar situação do IP: ' + e.message);
+  });
+}
+
+function alternarStatusRapidoIP(ip) {
+  if (!ip) return;
+  var emAnd = ip.status === 'Em Andamento';
+  var novoStatus = emAnd ? 'Relatado / Remetido' : 'Em Andamento';
+  var msg = emAnd
+    ? 'Marcar o IP nº ' + (ip.numero_ip || '-') + ' como "Relatado / Remetido ao Judiciário"?'
+    : 'Reabrir o IP nº ' + (ip.numero_ip || '-') + ' para "Em Andamento"?';
+  if (!confirm(msg)) return;
+  var payload = _montarPayloadIpPreservado(ip, { status: novoStatus });
+  fetch('/api/ip/salvar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function(r) {
+    if (!r.ok) throw new Error('Falha ao atualizar status');
+    carregarTudo();
+  }).catch(function(e) {
+    alert('Erro ao atualizar status do IP: ' + e.message);
+  });
+}
+
+function encontrarIpPorProcedimentoTexto(procTexto) {
+  var s = String(procTexto || '').trim();
+  if (!s) return null;
+  var chaveAlvo = chaveIpUnicaPainel(s);
+  var m = s.match(/(\d+\s*[\/\-]\s*\d{2,4})/);
+  var chavePar = m ? chaveIpUnicaPainel(m[1]) : '';
+  return (dadosGlobais.inqueritos || []).find(function(ip) {
+    var c = chaveIpUnicaPainel(ip.numero_ip);
+    if (!c) return false;
+    return (chaveAlvo && c === chaveAlvo) || (chavePar && c === chavePar);
+  }) || null;
+}
+
+async function verificarConverterIpReuSoltoAposPrisao(procedimentoStr, dataHoraStr) {
+  try {
+    var ip = encontrarIpPorProcedimentoTexto(procedimentoStr);
+    if (!ip || ip.status !== 'Em Andamento' || !ehIpReuSolto(ip)) return;
+    var dataPrisao = String(dataHoraStr || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+    var msg = 'O IP nº ' + ip.numero_ip + (ip.indiciado ? ' (' + ip.indiciado + ')' : '') +
+      ' está cadastrado como Réu Solto.\n\nDeseja converter o prazo deste IP para Réu Preso a partir da data da prisão (' + formatarDataSimples(dataPrisao) + ')?';
+    if (!confirm(msg)) return;
+    var ehTrafico = /tr[aá]fico|droga|11\.343/i.test(String(ip.natureza || '') + ' ' + String(ip.enquadramento_prazo || ''));
+    var novoEnq = ehTrafico ? 'Tráfico / Drogas: Réu Preso (30 dias)' : 'Comum: Réu Preso (10 dias)';
+    var novaDataPrazo = _calcularDataLimitePorEnq(novoEnq, dataPrisao);
+    var payload = _montarPayloadIpPreservado(ip, {
+      enquadramento_prazo: novoEnq,
+      data_inicio: dataPrisao,
+      data_prazo: novaDataPrazo
+    });
+    await fetch('/api/ip/salvar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+  } catch (e) {}
 }
 
 function criarBotoesAcaoCaut(tr, c) {
@@ -2544,6 +2923,7 @@ async function salvarCumprimentoOcorrencia() {
           origem_cautelar: cautExistente ? 'Sim' : 'Não'
         })
       });
+      await verificarConverterIpReuSoltoAposPrisao(proc, dataHora);
       if (cautExistente) {
         await fetch('/api/cautelar/salvar', {
           method: 'POST',
